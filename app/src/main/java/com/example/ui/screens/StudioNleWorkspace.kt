@@ -66,6 +66,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.OpenInFull
@@ -170,12 +171,8 @@ import com.example.domain.model.SoundAsset
 import com.example.domain.model.StudioScene
 import com.example.domain.model.StudioSettings
 import com.example.domain.model.TimelineTrackKind
-import com.example.domain.model.VoiceCharacterType
-import com.example.domain.model.VoiceEffectFilter
-import com.example.domain.model.VoiceEmotion
 import com.example.domain.model.WeatherType
 import com.example.engine.AnimationEvaluator
-import com.example.engine.EasyStoryScriptParser
 import com.example.engine.ReadyStoryTemplate
 import com.example.engine.StageRenderer
 import com.example.engine.StoryTemplateCatalog
@@ -218,15 +215,15 @@ import com.example.ui.theme.TrackVoiceColor
 
 private enum class NleSheet(val title: String) {
     NONE(""),
-    EASY_STORY("সহজ গল্প, দৃশ্য ও টেমপ্লেট"),
+    EASY_STORY("সহজ অ্যাকশন, দৃশ্য ও টেমপ্লেট"),
     CAST_AND_SCENE("ক্যারেক্টার ও দৃশ্য"),
     MOTIONS("বডি মোশন ও অটোমেশন"),
     RIG_POSE("২৪-জয়েন্ট রিগ ও পোজ (IK/FK)"),
-    FACE_DIALOGUE("মুখের ভাব ও ভয়েস স্টুডিও"),
+    FACE_DIALOGUE("মুখের ভাব ও চোখের দৃষ্টি"),
     INTERACT_PROPS("মিথস্ক্রিয়া ও প্রপস"),
     SCENE_ENV("ব্যাকগ্রাউন্ড, আবহাওয়া ও আলো"),
     CAMERA("মাল্টি-ক্যামেরা ও অ্যাঙ্গেল"),
-    AUDIO("সাউন্ড লাইব্রেরি, ভয়েস ও মিক্সার"),
+    AUDIO("সাউন্ড ইফেক্ট ও মিউজিক"),
     KEYFRAMES("টাইমলাইন কিফ্রেম")
 }
 
@@ -251,7 +248,6 @@ fun StudioNleWorkspace(
     selectedTimelineClip: TimelineClipSelection?,
     timelineZoom: Float,
     panelCollapsed: Boolean,
-    isRecordingVoice: Boolean,
     customBgBitmap: Bitmap?,
     customCharacterBitmaps: Map<String, Bitmap> = emptyMap(),
     canUndo: Boolean,
@@ -292,9 +288,6 @@ fun StudioNleWorkspace(
     onApplySavedPose: (CharacterPose) -> Unit,
     onSaveCustomPose: (String) -> Unit,
     onSetFaceState: (FacialExpression, EyeDirection, Boolean) -> Unit,
-    onSuggestVoiceEmotion: (String?) -> VoiceEmotion,
-    onPreviewVoice: (String, VoiceCharacterType, VoiceEmotion, Float, Float) -> Unit,
-    onSayDialogue: (String, Float, Float, VoiceCharacterType, VoiceEmotion, Boolean, Boolean) -> Unit,
     onApplyInteraction: (String, InteractionPreset) -> Unit,
     onAddProp: (PropType) -> Unit,
     onSelectProp: (String) -> Unit,
@@ -316,8 +309,6 @@ fun StudioNleWorkspace(
     onSelectAudioClip: (String?) -> Unit,
     onPreviewAsset: (SoundAsset) -> Unit,
     onAddAsset: (SoundAsset) -> Unit,
-    onStartRecording: () -> Unit,
-    onStopRecording: () -> Unit,
     onImportAudioUri: (Uri, AudioTrackType) -> Unit,
     onPreviewClip: (AudioClip) -> Unit,
     onUpdateClip: (String, (AudioClip) -> AudioClip) -> Unit,
@@ -342,14 +333,14 @@ fun StudioNleWorkspace(
     onGetUndoDepth: () -> Int,
     onCommitStagedEdit: (StudioScene, Int) -> Unit,
     onCancelStagedEdit: (StudioScene, Int) -> Unit,
-    bengaliTtsAvailable: Boolean = true,
-    onApplyVoiceEffect: (String, VoiceEffectFilter, Float, Float) -> Unit = { _, _, _, _ -> },
-    onImportExternalVoiceForCharacter: (Uri, String?) -> Unit = { _, _ -> },
+    onScheduleCharacterAction: (String, MotionPreset, Long, Long, Int, Boolean, Boolean) -> Unit = { _, _, _, _, _, _, _ -> },
+    onApplyEasySceneEnvironment: (SceneBackground, LightingMood, WeatherType, Boolean) -> Unit = { _, _, _, _ -> },
     onApplyReadyStoryTemplate: (ReadyStoryTemplate) -> Unit = {},
     onAppendReadySceneFromTemplate: (ReadyStoryTemplate) -> Unit = {},
-    onApplyEasyStoryScene: (SceneBackground, LightingMood, WeatherType, Boolean, String) -> Unit = { _, _, _, _, _ -> },
     onDuplicateScene: () -> Unit = {},
     onDeleteScene: (Int) -> Unit = {},
+    isVoiceListening: Boolean = false,
+    onOpenVoiceDirector: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var activeSheet by remember { mutableStateOf(NleSheet.NONE) }
@@ -538,7 +529,16 @@ fun StudioNleWorkspace(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             NleTintedPill(
-                label = "সহজ গল্প",
+                label = if (isVoiceListening) "শুনছে..." else "ভয়েস AI",
+                icon = Icons.Default.Mic,
+                hasDropdown = false,
+                fill = if (isVoiceListening) Color(0x40EF4444) else NleTealFill,
+                accent = if (isVoiceListening) StudioCoral else StudioCyan,
+                onClick = onOpenVoiceDirector,
+                modifier = Modifier.testTag("nle_voice_director_btn")
+            )
+            NleTintedPill(
+                label = "অ্যাকশন ও গল্প",
                 icon = Icons.Default.AutoAwesome,
                 hasDropdown = false,
                 fill = NleAmberFill,
@@ -556,7 +556,7 @@ fun StudioNleWorkspace(
                 modifier = Modifier.testTag("pill_cast_scene")
             )
             NleTintedPill(
-                label = "অডিও",
+                label = "সাউন্ড/BGM",
                 icon = Icons.Default.MusicNote,
                 hasDropdown = true,
                 fill = NleAmberFill,
@@ -565,8 +565,8 @@ fun StudioNleWorkspace(
                 modifier = Modifier.testTag("pill_audio")
             )
             NleTintedPill(
-                label = "ভয়েস+কথা",
-                icon = Icons.Default.TextFields,
+                label = "মুখের ভাব",
+                icon = Icons.Default.Face,
                 hasDropdown = false,
                 fill = NleBlueFill,
                 accent = NleBlue,
@@ -726,11 +726,11 @@ fun StudioNleWorkspace(
                         )
                     }
 
-                    // Crisp Viewfinder Corner L-Brackets matching reference screenshot
+                    // Signature Golden-Amber Viewfinder Corner L-Brackets matching hero banner
                     val pad = 8.dp.toPx()
-                    val arm = 18.dp.toPx()
-                    val strokeW = 2.dp.toPx()
-                    val bracketColor = Color(0xFFD6DCE8)
+                    val arm = 20.dp.toPx()
+                    val strokeW = 2.4.dp.toPx()
+                    val bracketColor = Color(0xFFFFB300)
                     // Top-Left
                     drawLine(bracketColor, Offset(pad, pad), Offset(pad + arm, pad), strokeW, StrokeCap.Round)
                     drawLine(bracketColor, Offset(pad, pad), Offset(pad, pad + arm), strokeW, StrokeCap.Round)
@@ -743,6 +743,43 @@ fun StudioNleWorkspace(
                     // Bottom-Right
                     drawLine(bracketColor, Offset(size.width - pad, size.height - pad), Offset(size.width - pad - arm, size.height - pad), strokeW, StrokeCap.Round)
                     drawLine(bracketColor, Offset(size.width - pad, size.height - pad), Offset(size.width - pad, size.height - pad - arm), strokeW, StrokeCap.Round)
+                }
+
+                // Floating Right-Edge Studio Tool Rail matching hero banner UI!
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 10.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xB809101C))
+                        .border(1.dp, NleGold.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .padding(vertical = 4.dp, horizontal = 3.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    val quickModes = listOf(
+                        Triple(StageToolMode.SELECT_MOVE, Icons.Default.OpenInFull, "মুভ ও স্কেল"),
+                        Triple(StageToolMode.RIG_POSE, Icons.Default.AccessibilityNew, "নিয়ন রিগ পোজ"),
+                        Triple(StageToolMode.CAMERA_NAV, Icons.Default.Videocam, "ক্যামেরা মুভ")
+                    )
+                    quickModes.forEach { (m, ic, desc) ->
+                        val active = toolMode == m
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (active) NleGold.copy(alpha = 0.24f) else Color.Transparent)
+                                .clickable { onToolModeChange(m) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                ic,
+                                contentDescription = desc,
+                                tint = if (active) NleGold else Color(0xCCFFE082),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -856,11 +893,6 @@ fun StudioNleWorkspace(
         ) { uri ->
             uri?.let { onImportCustomCharacterUri(it) }
         }
-        val quickExtVoicePicker = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenDocument()
-        ) { uri ->
-            uri?.let { onImportExternalVoiceForCharacter(it, activeChar?.id) }
-        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -887,23 +919,6 @@ fun StudioNleWorkspace(
             ) {
                 Icon(Icons.Default.Image, contentDescription = "চরিত্র ইম্পোর্ট", tint = NleGreen, modifier = Modifier.size(12.dp))
                 Text("+ ইম্পোর্ট", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = NleGreen, maxLines = 1)
-            }
-            Row(
-                modifier = Modifier
-                    .height(26.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(NleBlueFill)
-                    .border(1.dp, NleBlue.copy(alpha = 0.8f), RoundedCornerShape(8.dp))
-                    .clickable {
-                        quickExtVoicePicker.launch(arrayOf("audio/*"))
-                    }
-                    .padding(horizontal = 8.dp)
-                    .testTag("nle_import_voice_btn"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(Icons.Default.AudioFile, contentDescription = "বাইরের ভয়েস (অটো সিঙ্ক)", tint = NleBlue, modifier = Modifier.size(12.dp))
-                Text("+ ভয়েস (অটো সিঙ্ক)", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = NleBlue, maxLines = 1)
             }
             scene.characters.forEach { ch ->
                 val isSel = ch.id == activeChar?.id
@@ -1536,7 +1551,7 @@ fun StudioNleWorkspace(
                     openEditSheet(NleSheet.RIG_POSE)
                 }, modifier = Modifier.weight(1f).testTag("dock_rig_btn"))
                 NleDockButton("ভলিউম", Icons.AutoMirrored.Filled.VolumeUp, NleGreen, onClick = { openEditSheet(NleSheet.AUDIO) }, modifier = Modifier.weight(1f).testTag("dock_audio_btn"))
-                NleDockButton("কথা/ভয়েস", Icons.Default.TextFields, Color(0xFFA78BFA), onClick = { openEditSheet(NleSheet.FACE_DIALOGUE) }, modifier = Modifier.weight(1f).testTag("dock_talk_btn"))
+                NleDockButton("মুখের ভাব", Icons.Default.Face, Color(0xFFA78BFA), onClick = { openEditSheet(NleSheet.FACE_DIALOGUE) }, modifier = Modifier.weight(1f).testTag("dock_talk_btn"))
                 NleDockButton("ক্যামেরা", Icons.Default.AutoAwesome, StudioCyan, onClick = { openEditSheet(NleSheet.CAMERA) }, modifier = Modifier.weight(1f).testTag("dock_camera_btn"))
                 NleDockButton("কিফ্রেম", Icons.Default.Diamond, Color(0xFFE2E8F0), onClick = { openEditSheet(NleSheet.KEYFRAMES) }, modifier = Modifier.weight(1f).testTag("dock_keys_btn"))
             }
@@ -1676,9 +1691,6 @@ fun StudioNleWorkspace(
                             onApplySavedPose = onApplySavedPose,
                             onSaveCustomPose = onSaveCustomPose,
                             onSetFaceState = onSetFaceState,
-                            onSuggestVoiceEmotion = onSuggestVoiceEmotion,
-                            onPreviewVoice = onPreviewVoice,
-                            onSayDialogue = onSayDialogue,
                             onApplyInteraction = onApplyInteraction,
                             onAddProp = onAddProp,
                             onSelectProp = onSelectProp,
@@ -1708,9 +1720,6 @@ fun StudioNleWorkspace(
                             onApplySavedPose = onApplySavedPose,
                             onSaveCustomPose = onSaveCustomPose,
                             onSetFaceState = onSetFaceState,
-                            onSuggestVoiceEmotion = onSuggestVoiceEmotion,
-                            onPreviewVoice = onPreviewVoice,
-                            onSayDialogue = onSayDialogue,
                             onApplyInteraction = onApplyInteraction,
                             onAddProp = onAddProp,
                             onSelectProp = onSelectProp,
@@ -1740,9 +1749,6 @@ fun StudioNleWorkspace(
                             onApplySavedPose = onApplySavedPose,
                             onSaveCustomPose = onSaveCustomPose,
                             onSetFaceState = onSetFaceState,
-                            onSuggestVoiceEmotion = onSuggestVoiceEmotion,
-                            onPreviewVoice = onPreviewVoice,
-                            onSayDialogue = onSayDialogue,
                             onApplyInteraction = onApplyInteraction,
                             onAddProp = onAddProp,
                             onSelectProp = onSelectProp,
@@ -1772,9 +1778,6 @@ fun StudioNleWorkspace(
                             onApplySavedPose = onApplySavedPose,
                             onSaveCustomPose = onSaveCustomPose,
                             onSetFaceState = onSetFaceState,
-                            onSuggestVoiceEmotion = onSuggestVoiceEmotion,
-                            onPreviewVoice = onPreviewVoice,
-                            onSayDialogue = onSayDialogue,
                             onApplyInteraction = onApplyInteraction,
                             onAddProp = onAddProp,
                             onSelectProp = onSelectProp,
@@ -1817,24 +1820,15 @@ fun StudioNleWorkspace(
                         NleSheet.AUDIO -> AudioStudioPanel(
                             scene = scene,
                             selectedAudioClipId = selectedAudioClipId,
-                            selectedCharInstanceId = selectedCharInstanceId,
-                            isRecordingVoice = isRecordingVoice,
                             onSelectAudioClip = onSelectAudioClip,
                             onPreviewAsset = onPreviewAsset,
                             onAddAsset = onAddAsset,
-                            onStartRecording = onStartRecording,
-                            onStopRecording = onStopRecording,
-                            onSuggestVoiceEmotion = onSuggestVoiceEmotion,
-                            onPreviewVoice = onPreviewVoice,
-                            onGenerateDialogue = onSayDialogue,
                             onImportAudioUri = onImportAudioUri,
                             onPreviewClip = onPreviewClip,
                             onUpdateClip = onUpdateClip,
                             onSplitClip = onSplitClip,
                             onDuplicateClip = onDuplicateClip,
                             onDeleteClip = onDeleteClip,
-                            bengaliTtsAvailable = bengaliTtsAvailable,
-                            onApplyVoiceEffect = onApplyVoiceEffect,
                             initialSubTab = 0
                         )
                         NleSheet.KEYFRAMES -> NleKeyframeAndPropsSheet(
@@ -1855,9 +1849,10 @@ fun StudioNleWorkspace(
                             onSelectCharacterInstance = onSelectCharacterInstance,
                             onAddCharacterToScene = onAddCharacterToScene,
                             onApplyQuickPosture = onApplyQuickHumanPosture,
-                            onAddMotionClip = onAddMotionClip,
-                            onImportExternalVoiceForCharacter = onImportExternalVoiceForCharacter,
-                            onApplyEasyStoryScene = onApplyEasyStoryScene,
+                            onScheduleCharacterAction = onScheduleCharacterAction,
+                            onDeleteMotionClip = onDeleteMotionClip,
+                            onSeekTo = onSeek,
+                            onApplyEasySceneEnvironment = onApplyEasySceneEnvironment,
                             onApplyReadyStoryTemplate = { tmpl ->
                                 activeSheet = NleSheet.NONE
                                 stagedSnapshot = null
@@ -1867,6 +1862,10 @@ fun StudioNleWorkspace(
                             onGoToExport = {
                                 confirmEditSheet()
                                 onNavigate(StudioDestination.EXPORT_STUDIO)
+                            },
+                            onOpenVoiceDirector = {
+                                confirmEditSheet()
+                                onOpenVoiceDirector()
                             }
                         )
                         NleSheet.NONE -> Unit
@@ -2074,20 +2073,20 @@ private fun extractCharacterLayerClips(
                 preferredRow = if (compactMode) 0 else 2 + fc.trackRow.coerceIn(0, 3)
             )
         }
-    val voiceClips = scene.audioClips
+    val soundClips = scene.audioClips
         .filter { it.characterInstanceId == charInst.id }
         .map { ac ->
             NleRenderClip(
                 id = ac.id,
                 category = TimelineClipCategory.AUDIO,
-                label = "ভয়েস: ${ac.title}",
+                label = "সাউন্ড: ${ac.title}",
                 startMs = ac.startTimeMs,
                 endMs = ac.endTimeMs.coerceAtLeast(ac.startTimeMs + 250L),
                 preferredRow = if (compactMode) 0 else 2 + ac.trackRow.coerceIn(0, 3)
             )
         }
 
-    val activityClips = motionClips + faceClips + voiceClips
+    val activityClips = motionClips + faceClips + soundClips
     val includePresence = !compactMode || !isFullSpan || activityClips.isEmpty()
     val presenceClip = if (includePresence) {
         listOf(
@@ -2102,10 +2101,10 @@ private fun extractCharacterLayerClips(
         )
     } else emptyList()
 
-    // In compact mode, show voices and body motions cleanly on the single lane (omit redundant full-span face bars)
+    // In compact mode, show character sounds and body motions cleanly on the single lane (omit redundant full-span face bars)
     return if (compactMode) {
-        val visibleFaces = if (motionClips.isEmpty() && voiceClips.isEmpty()) faceClips.take(1) else emptyList()
-        presenceClip + motionClips + voiceClips + visibleFaces
+        val visibleFaces = if (motionClips.isEmpty() && soundClips.isEmpty()) faceClips.take(1) else emptyList()
+        presenceClip + motionClips + soundClips + visibleFaces
     } else {
         presenceClip + activityClips
     }
@@ -2483,7 +2482,7 @@ private fun NleInteractiveClipBlock(
                             onDragEnd = {
                                 val msPerPx = latestTotalMs / latestTrackWidthPx.coerceAtLeast(1f)
                                 val newEnd = (latestEndMs + (dragRightX * msPerPx).toLong())
-                                    .coerceIn(latestStartMs + 250L, 180_000L)
+                                    .coerceIn(latestStartMs + 250L, 360_000L)
                                 dragRightX = 0f
                                 latestOnResize(latestStartMs, newEnd)
                             },

@@ -9,6 +9,7 @@ enum class SceneBackground(val label: String, val category: String, val defaultS
     BD_CITY_STREET("ঢাকার রাস্তা ও শহর", "বাংলাদেশ", 0xFF7CB9E8, 0xFF4B5563),
     BD_SCHOOL("বাংলাদেশের স্কুল মাঠ", "বাংলাদেশ", 0xFF86CEFA, 0xFF569E4E),
     BD_DINING("ঘরোয়া খাবার ঘর", "বাংলাদেশ", 0xFF3E4B59, 0xFF8B6A50),
+    CONSTRUCTION_SITE("নির্মাণাধীন ভবন", "বাংলাদেশ", 0xFF7CA7D6, 0xFF6B5B4D),
     BEDROOM("শোবার ঘর", "ঘরোয়া", 0xFF282E4A, 0xFF4A3B31),
     LIVING_ROOM("বসার ঘর", "ঘরোয়া", 0xFF3A3548, 0xFF6B4E3D),
     KITCHEN("রান্নাঘর", "ঘরোয়া", 0xFF3E4B59, 0xFF8C7A6B),
@@ -74,7 +75,15 @@ enum class PropType(val label: String) {
     TOY("বল / খেলনা"),
     DOOR("দরজা"),
     WINDOW("জানালা"),
-    FURNITURE("সোফা / আলমারি")
+    FURNITURE("সোফা / আলমারি"),
+    PARCEL("পার্সেল বক্স"),
+    TRUCK("ট্রাক"),
+    MOTORBIKE("মোটরসাইকেল"),
+    TRAIN("ট্রেন / মালগাড়ি"),
+    CART("ঠেলাগাড়ি"),
+    SANDBAG("বালির বস্তা"),
+    CRATE("সবজির ক্যারেট"),
+    SCAFFOLD("বাঁশের মাচা / রড")
 }
 
 @JsonClass(generateAdapter = true)

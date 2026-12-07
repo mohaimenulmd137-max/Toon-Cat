@@ -11,22 +11,22 @@ enum class CameraAnglePreset(
     val rotationDeg: Float
 ) {
     FRONT("সামনে থেকে", 1.0f, 0f, 0f, 0f, 0f),
-    BACK("পিছন থেকে", 1.0f, 0f, -0.02f, 0f, 0f),
-    LEFT("বাম দিক", 1.05f, -0.18f, 0f, 0f, -3f),
-    RIGHT("ডান দিক", 1.05f, 0.18f, 0f, 0f, 3f),
-    THREE_QUARTER("৩/৪ কোণ", 1.15f, -0.08f, -0.04f, 4f, -2f),
-    DEGREE_45("৪৫ ডিগ্রি", 1.2f, 0.08f, -0.08f, 8f, 4f),
-    TOP("উপর থেকে", 1.1f, 0f, -0.22f, 22f, 0f),
-    BOTTOM("নিচ থেকে", 1.15f, 0f, 0.16f, -15f, 0f),
-    BIRDS_EYE("বার্ডস আই ভিউ", 0.85f, 0f, -0.25f, 28f, 0f),
-    HIGH_ANGLE("হাই অ্যাঙ্গেল", 1.1f, 0f, -0.14f, 12f, 0f),
-    LOW_ANGLE("লো অ্যাঙ্গেল", 1.2f, 0f, 0.12f, -10f, 0f),
-    EYE_LEVEL("চোখের সমান", 1.12f, 0f, -0.05f, 0f, 0f),
-    OVER_SHOULDER("কাঁধের উপর দিয়ে", 1.55f, -0.16f, -0.10f, 0f, 2f),
+    BACK("পিছন থেকে", 1.0f, 0f, 0f, 0f, 0f),
+    LEFT("বাম দিক", 1.35f, -0.10f, 0f, 0f, -2f),
+    RIGHT("ডান দিক", 1.35f, 0.10f, 0f, 0f, 2f),
+    THREE_QUARTER("৩/৪ কোণ", 1.25f, -0.06f, -0.04f, 4f, -1.5f),
+    DEGREE_45("৪৫ ডিগ্রি", 1.35f, 0.06f, -0.06f, 8f, 2f),
+    TOP("উপর থেকে", 1.45f, 0f, -0.12f, 22f, 0f),
+    BOTTOM("নিচ থেকে", 1.35f, 0f, 0.10f, -15f, 0f),
+    BIRDS_EYE("বার্ডস আই ভিউ", 1.0f, 0f, 0f, 28f, 0f),
+    HIGH_ANGLE("হাই অ্যাঙ্গেল", 1.3f, 0f, -0.09f, 12f, 0f),
+    LOW_ANGLE("লো অ্যাঙ্গেল", 1.35f, 0f, 0.09f, -10f, 0f),
+    EYE_LEVEL("চোখের সমান", 1.15f, 0f, -0.04f, 0f, 0f),
+    OVER_SHOULDER("কাঁধের উপর দিয়ে", 1.6f, -0.14f, -0.08f, 0f, 1.5f),
     CLOSE_UP("ক্লোজ-আপ", 1.85f, 0f, -0.14f, 0f, 0f),
     EXTREME_CLOSE_UP("এক্সট্রিম ক্লোজ-আপ", 2.45f, 0f, -0.18f, 0f, 0f),
     MEDIUM_SHOT("মিডিয়াম শট", 1.35f, 0f, -0.08f, 0f, 0f),
-    WIDE_SHOT("ওয়াইড শট (সম্পূর্ণ)", 0.88f, 0f, 0.02f, 0f, 0f)
+    WIDE_SHOT("ওয়াইড শট (সম্পূর্ণ)", 1.0f, 0f, 0f, 0f, 0f)
 }
 
 enum class CameraMotionType(val label: String) {

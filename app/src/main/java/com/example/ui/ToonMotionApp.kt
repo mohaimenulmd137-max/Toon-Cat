@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
@@ -49,7 +50,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -58,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.domain.model.ExportAspectRatio
+import com.example.ui.components.VoiceDirectorSheet
 import com.example.ui.screens.AnimationStudioPanel
 import com.example.ui.screens.AudioStudioPanel
 import com.example.ui.screens.CameraStudioPanel
@@ -68,6 +72,7 @@ import com.example.ui.screens.ProjectsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StudioNleWorkspace
 import com.example.ui.theme.NleBackground
+import com.example.ui.theme.StudioCoral
 import com.example.ui.theme.StudioCyan
 import com.example.ui.theme.ToonMotionTheme
 
@@ -96,7 +101,6 @@ fun ToonMotionApp(viewModel: StudioViewModel = viewModel()) {
     val selectedTimelineClip by viewModel.selectedTimelineClip.collectAsStateWithLifecycle()
     val timelineZoom by viewModel.timelineZoom.collectAsStateWithLifecycle()
     val panelCollapsed by viewModel.panelCollapsed.collectAsStateWithLifecycle()
-    val isRecordingVoice by viewModel.isRecordingVoice.collectAsStateWithLifecycle()
     val customBgBitmap by viewModel.customBgBitmap.collectAsStateWithLifecycle()
     val customCharacterBitmaps by viewModel.customCharacterBitmaps.collectAsStateWithLifecycle()
     val exportState by viewModel.exportState.collectAsStateWithLifecycle()
@@ -104,6 +108,10 @@ fun ToonMotionApp(viewModel: StudioViewModel = viewModel()) {
     val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
     val canRedo by viewModel.canRedo.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
+    val voiceListenState by viewModel.voiceListenState.collectAsStateWithLifecycle()
+    val voiceDirectorMode by viewModel.voiceDirectorMode.collectAsStateWithLifecycle()
+    val lastDirectorReport by viewModel.lastDirectorReport.collectAsStateWithLifecycle()
+    var showVoiceDirectorSheet by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusBanner) {
@@ -154,6 +162,16 @@ fun ToonMotionApp(viewModel: StudioViewModel = viewModel()) {
                                 }
                             },
                             actions = {
+                                IconButton(
+                                    onClick = { showVoiceDirectorSheet = true },
+                                    modifier = Modifier.testTag("global_voice_mic_btn")
+                                ) {
+                                    Icon(
+                                        Icons.Default.Mic,
+                                        contentDescription = "স্মার্ট ভয়েস কন্ট্রোল",
+                                        tint = if (voiceListenState.isListening) StudioCoral else StudioCyan
+                                    )
+                                }
                                 IconButton(
                                     onClick = { viewModel.navigateTo(StudioDestination.PROJECTS) },
                                     modifier = Modifier.testTag("top_projects_btn")
@@ -215,12 +233,19 @@ fun ToonMotionApp(viewModel: StudioViewModel = viewModel()) {
                                 HomeScreen(
                                     activeProject = activeProject,
                                     recentProjects = projects,
+                                    heroCharacters = characters,
                                     aiState = aiState,
                                     onNavigate = viewModel::navigateTo,
                                     onOpenProject = viewModel::loadProjectIntoEditor,
                                     onCreateNewProject = viewModel::createNewProject,
                                     onGenerateAiScene = viewModel::generateSceneFromText,
-                                    onApplyReadyStoryTemplate = viewModel::applyReadyStoryTemplate
+                                    onApplyReadyStoryTemplate = viewModel::applyReadyStoryTemplate,
+                                    onOpenCharacterInStudio = { ch ->
+                                        viewModel.selectCharacterToEdit(ch)
+                                        viewModel.navigateTo(StudioDestination.CHARACTER_STUDIO)
+                                    },
+                                    voiceListenState = voiceListenState,
+                                    onOpenVoiceDirector = { showVoiceDirectorSheet = true }
                                 )
                             }
                             StudioDestination.PROJECTS -> {
@@ -306,7 +331,6 @@ fun ToonMotionApp(viewModel: StudioViewModel = viewModel()) {
                                         selectedTimelineClip = selectedTimelineClip,
                                         timelineZoom = timelineZoom,
                                         panelCollapsed = panelCollapsed,
-                                        isRecordingVoice = isRecordingVoice,
                                         customBgBitmap = customBgBitmap,
                                         customCharacterBitmaps = customCharacterBitmaps,
                                         canUndo = canUndo,
@@ -357,9 +381,6 @@ fun ToonMotionApp(viewModel: StudioViewModel = viewModel()) {
                                         },
                                         onSaveCustomPose = viewModel::saveSelectedPoseToCharacter,
                                         onSetFaceState = viewModel::setCharacterFaceState,
-                                        onSuggestVoiceEmotion = viewModel::suggestVoiceEmotionAtPlayhead,
-                                        onPreviewVoice = viewModel::previewVoice,
-                                        onSayDialogue = viewModel::generateDialogueClip,
                                         onApplyInteraction = viewModel::applyMultiCharacterInteraction,
                                         onAddProp = viewModel::addPropToScene,
                                         onSelectProp = viewModel::selectProp,
@@ -381,8 +402,6 @@ fun ToonMotionApp(viewModel: StudioViewModel = viewModel()) {
                                         onSelectAudioClip = viewModel::selectAudioClip,
                                         onPreviewAsset = viewModel::previewBuiltInSound,
                                         onAddAsset = viewModel::addBuiltInSoundToTimeline,
-                                        onStartRecording = viewModel::startVoiceRecording,
-                                        onStopRecording = viewModel::stopVoiceRecording,
                                         onImportAudioUri = viewModel::importAudioUri,
                                         onPreviewClip = { viewModel.audioEngine.playPreviewClip(it) },
                                         onUpdateClip = viewModel::updateAudioClip,
@@ -415,20 +434,37 @@ fun ToonMotionApp(viewModel: StudioViewModel = viewModel()) {
                                         onCancelStagedEdit = { snap, depth ->
                                             viewModel.restoreSceneSnapshot(snap, depth)
                                         },
-                                        bengaliTtsAvailable = viewModel.isBengaliTtsAvailable(),
-                                        onApplyVoiceEffect = viewModel::applyVoiceEffectToClip,
-                                        onImportExternalVoiceForCharacter = viewModel::importExternalVoiceForCharacter,
+                                        onScheduleCharacterAction = viewModel::scheduleCharacterActionBeat,
+                                        onApplyEasySceneEnvironment = viewModel::applyEasySceneEnvironment,
                                         onApplyReadyStoryTemplate = viewModel::applyReadyStoryTemplate,
                                         onAppendReadySceneFromTemplate = viewModel::appendReadySceneFromTemplate,
-                                        onApplyEasyStoryScene = viewModel::applyEasyStoryToActiveScene,
                                         onDuplicateScene = viewModel::duplicateActiveScene,
-                                        onDeleteScene = viewModel::deleteSceneAt
+                                        onDeleteScene = viewModel::deleteSceneAt,
+                                        isVoiceListening = voiceListenState.isListening,
+                                        onOpenVoiceDirector = { showVoiceDirectorSheet = true }
                                     )
                                 }
                             }
                         }
                     }
                 }
+            }
+
+            if (showVoiceDirectorSheet) {
+                VoiceDirectorSheet(
+                    listenState = voiceListenState,
+                    mode = voiceDirectorMode,
+                    lastReport = lastDirectorReport,
+                    onModeChange = viewModel::setVoiceDirectorMode,
+                    onStartListening = { append -> viewModel.startVoiceListening(append) },
+                    onStopListening = { viewModel.stopVoiceListening() },
+                    onDraftTextChange = viewModel::updateVoiceTranscriptDraft,
+                    onExecuteCommand = { text, mode ->
+                        viewModel.executeVoiceDirectorInput(text, overrideMode = mode, autoPlayStory = true)
+                        showVoiceDirectorSheet = false
+                    },
+                    onDismiss = { showVoiceDirectorSheet = false }
+                )
             }
         }
     }

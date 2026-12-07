@@ -169,17 +169,26 @@ object StoryTemplateCatalog {
 
     val templates: List<ReadyStoryTemplate> = listOf(
         ReadyStoryTemplate(
+            id = "tpl_parcel_mission_5min",
+            title = "রেলস্টেশনের পার্সেল মিশন (৫ মিনিট)",
+            subtitle = "৫ দৃশ্য • ৩০০ সেকেন্ডের পূর্ণ অ্যাকশন মুভি (ভয়েস ছাড়া ভিজুয়াল)",
+            category = "অ্যাকশন মুভি",
+            badgeText = "৫:০০ • ৫ দৃশ্য",
+            starterScript = "১ম মিনিট: শান্ত সকাল ও পার্সেল ছিনতাই • ২য় মিনিট: বাজার ও ছাদের দৌড় • ৩য় মিনিট: নির্মাণাধীন ভবন • ৪র্থ মিনিট: ট্রাক ও বাইক ধাওয়া • ৫ম মিনিট: রেলস্টেশনে শেষ মুহূর্ত!",
+            scenesBuilder = {
+                buildParcelMissionFiveMinuteScenes()
+            }
+        ),
+        ReadyStoryTemplate(
             id = "tpl_tea_stall",
             title = "চায়ের দোকানের মজার আড্ডা",
             subtitle = "২ দৃশ্য • গ্রামের টং দোকান ও বাড়ির উঠানে চা-আড্ডা",
             category = "বাংলাদেশ",
             badgeText = "২ দৃশ্য • সহজ",
-            starterScript = "রহিম চাচা: আরে মামুন ভাই, আজ এক কাপ গরম রঙ-চা দাও তো!\nমামুন ভাই: এই যে চাচা, একদম তাজা চা বানিয়ে দিচ্ছি!",
+            starterScript = "রহিম চাচা ও মামুন ভাইয়ের চায়ের দোকানে নীরব ভিজুয়াল আড্ডা ও হাসি-খুশি অঙ্গভঙ্গি।",
             scenesBuilder = {
                 val rahim1 = SceneCharacterInstance("t_tea_rahim1", "char_farmer_rahim", "রহিম চাচা", x = 0.30f, y = 0.77f, facingRight = true, zOrder = 2)
                 val mamun1 = SceneCharacterInstance("t_tea_mamun1", "char_tea_mamun", "মামুন ভাই", x = 0.68f, y = 0.77f, facingRight = false, zOrder = 3)
-                val d1 = "আরে মামুন ভাই, আজ এক কাপ গরম রঙ-চা দাও তো!"
-                val d2 = "এই যে চাচা, একদম তাজা চা বানিয়ে দিচ্ছি!"
 
                 val scene1 = StudioScene(
                     id = UUID.randomUUID().toString(),
@@ -193,6 +202,7 @@ object StoryTemplateCatalog {
                     ),
                     motionClips = listOf(
                         MotionClip(UUID.randomUUID().toString(), rahim1.id, MotionPreset.WALK, 0L, 1800L),
+                        MotionClip(UUID.randomUUID().toString(), rahim1.id, MotionPreset.TALK_SILENT, 1800L, 4200L),
                         MotionClip(UUID.randomUUID().toString(), mamun1.id, MotionPreset.DRINK, 4200L, 7000L)
                     ),
                     faceClips = listOf(
@@ -200,8 +210,7 @@ object StoryTemplateCatalog {
                         FaceClip(UUID.randomUUID().toString(), mamun1.id, FacialExpression.LAUGH, startTimeMs = 0L, endTimeMs = 7500L)
                     ),
                     audioClips = listOf(
-                        dialogueClip(rahim1.id, "রহিম চাচা", d1, 1800L, 2400L, VoiceCharacterType.ELDER, VoiceEmotion.HAPPY),
-                        dialogueClip(mamun1.id, "মামুন ভাই", d2, 4400L, 2400L, VoiceCharacterType.MALE_ADULT, VoiceEmotion.EXCITED),
+                        sfxClip("footstep_concrete", "হাঁটার শব্দ", 0L, 1800L),
                         musicClip("music_happy", "গ্রামের মিষ্টি সুর")
                     ),
                     cameras = defaultThreeCameras(rahim1, mamun1)
@@ -209,8 +218,6 @@ object StoryTemplateCatalog {
 
                 val rahim2 = SceneCharacterInstance("t_tea_rahim2", "char_farmer_rahim", "রহিম চাচা", x = 0.36f, y = 0.77f, facingRight = true, zOrder = 2)
                 val nadia2 = SceneCharacterInstance("t_tea_nadia2", "char_nadia", "আমেনা", x = 0.66f, y = 0.77f, facingRight = false, zOrder = 3)
-                val d3 = "বাড়ি ফিরে এলে? গ্রামের খবর কী বলো!"
-                val d4 = "মামুনের দোকানের চা খেয়ে মনটা ভালো হয়ে গেল!"
 
                 val scene2 = StudioScene(
                     id = UUID.randomUUID().toString(),
@@ -221,15 +228,14 @@ object StoryTemplateCatalog {
                     characters = listOf(rahim2, nadia2),
                     motionClips = listOf(
                         MotionClip(UUID.randomUUID().toString(), nadia2.id, MotionPreset.WAVE, 0L, 1600L),
-                        MotionClip(UUID.randomUUID().toString(), rahim2.id, MotionPreset.STAND, 1800L, 6500L)
+                        MotionClip(UUID.randomUUID().toString(), nadia2.id, MotionPreset.TALK_SILENT, 1600L, 3800L),
+                        MotionClip(UUID.randomUUID().toString(), rahim2.id, MotionPreset.TALK_SILENT, 3800L, 6500L)
                     ),
                     faceClips = listOf(
                         FaceClip(UUID.randomUUID().toString(), rahim2.id, FacialExpression.SMILE, startTimeMs = 0L, endTimeMs = 6800L),
                         FaceClip(UUID.randomUUID().toString(), nadia2.id, FacialExpression.SMILE, startTimeMs = 0L, endTimeMs = 6800L)
                     ),
                     audioClips = listOf(
-                        dialogueClip(nadia2.id, "আমেনা", d3, 900L, 2300L, VoiceCharacterType.FEMALE_ADULT, VoiceEmotion.HAPPY),
-                        dialogueClip(rahim2.id, "রহিম চাচা", d4, 3500L, 2600L, VoiceCharacterType.ELDER, VoiceEmotion.HAPPY),
                         musicClip("music_happy", "সন্ধ্যা সুর")
                     ),
                     cameras = defaultThreeCameras(rahim2, nadia2)
@@ -244,12 +250,10 @@ object StoryTemplateCatalog {
             subtitle = "২ দৃশ্য • স্কুল থেকে ফিরে মায়ের হাতে খাবার খাওয়া",
             category = "পরিবার",
             badgeText = "২ দৃশ্য • জনপ্রিয়",
-            starterScript = "নাদিয়া: বাবা রফিক, হাত ধুয়ে খেতে বসো, গরম ভাত বেড়েছি!\nরফিক: মা, তোমার হাতের রান্না পৃথিবীর সেরা!",
+            starterScript = "স্কুল থেকে ফিরে রফিকের সাথে মায়ের আনন্দের অঙ্গভঙ্গি ও খাবার টেবিলের দৃশ্য।",
             scenesBuilder = {
                 val mom1 = SceneCharacterInstance("t_mom1", "char_nadia", "নাদিয়া (মা)", x = 0.66f, y = 0.77f, facingRight = false, zOrder = 2)
                 val son1 = SceneCharacterInstance("t_son1", "char_student_rafiq", "রফিক", x = 0.30f, y = 0.77f, facingRight = true, zOrder = 3)
-                val l1 = "রফিক, কেমন হলো আজকের স্কুল?"
-                val l2 = "খুব ভালো মা! আজ আমরা ছবি এঁকেছি!"
 
                 val scene1 = StudioScene(
                     id = UUID.randomUUID().toString(),
@@ -259,15 +263,15 @@ object StoryTemplateCatalog {
                     characters = listOf(son1, mom1),
                     motionClips = listOf(
                         MotionClip(UUID.randomUUID().toString(), son1.id, MotionPreset.WALK, 0L, 1800L),
-                        MotionClip(UUID.randomUUID().toString(), mom1.id, MotionPreset.WAVE, 400L, 2000L)
+                        MotionClip(UUID.randomUUID().toString(), mom1.id, MotionPreset.WAVE, 400L, 2000L),
+                        MotionClip(UUID.randomUUID().toString(), mom1.id, MotionPreset.TALK_SILENT, 2000L, 4200L),
+                        MotionClip(UUID.randomUUID().toString(), son1.id, MotionPreset.EMOTION_HAPPY, 4200L, 6200L)
                     ),
                     faceClips = listOf(
                         FaceClip(UUID.randomUUID().toString(), mom1.id, FacialExpression.SMILE, startTimeMs = 0L, endTimeMs = 6500L),
                         FaceClip(UUID.randomUUID().toString(), son1.id, FacialExpression.LAUGH, startTimeMs = 0L, endTimeMs = 6500L)
                     ),
                     audioClips = listOf(
-                        dialogueClip(mom1.id, "নাদিয়া", l1, 1600L, 2100L, VoiceCharacterType.FEMALE_ADULT, VoiceEmotion.HAPPY),
-                        dialogueClip(son1.id, "রফিক", l2, 3900L, 2200L, VoiceCharacterType.CHILD_BOY, VoiceEmotion.EXCITED),
                         musicClip("music_happy", "ঘরোয়া সুর")
                     ),
                     cameras = defaultThreeCameras(son1, mom1)
@@ -275,8 +279,6 @@ object StoryTemplateCatalog {
 
                 val mom2 = SceneCharacterInstance("t_mom2", "char_nadia", "নাদিয়া (মা)", x = 0.68f, y = 0.77f, facingRight = false, zOrder = 2)
                 val son2 = SceneCharacterInstance("t_son2", "char_student_rafiq", "রফিক", x = 0.34f, y = 0.77f, facingRight = true, zOrder = 3)
-                val l3 = "বাহ! এবার মজা করে ভাত খেয়ে নাও তো বাবা।"
-                val l4 = "হুমম, মা তোমার রান্না সত্যিই দারুণ!"
 
                 val scene2 = StudioScene(
                     id = UUID.randomUUID().toString(),
@@ -288,6 +290,7 @@ object StoryTemplateCatalog {
                         SceneProp(UUID.randomUUID().toString(), PropType.RICE_PLATE, "ভাতের থালা", x = 0.39f, y = 0.62f, attachedCharacterId = son2.id, zOrder = 4)
                     ),
                     motionClips = listOf(
+                        MotionClip(UUID.randomUUID().toString(), mom2.id, MotionPreset.TALK_SILENT, 600L, 3200L),
                         MotionClip(UUID.randomUUID().toString(), son2.id, MotionPreset.EAT, 3400L, 6400L)
                     ),
                     faceClips = listOf(
@@ -295,8 +298,7 @@ object StoryTemplateCatalog {
                         FaceClip(UUID.randomUUID().toString(), son2.id, FacialExpression.SMILE, startTimeMs = 0L, endTimeMs = 6800L)
                     ),
                     audioClips = listOf(
-                        dialogueClip(mom2.id, "নাদিয়া", l3, 700L, 2500L, VoiceCharacterType.FEMALE_ADULT, VoiceEmotion.HAPPY),
-                        dialogueClip(son2.id, "রফিক", l4, 3600L, 2300L, VoiceCharacterType.CHILD_BOY, VoiceEmotion.HAPPY),
+                        sfxClip("everyday_eat", "খাওয়ার শব্দ", 3500L, 1800L),
                         musicClip("music_happy", "মিষ্টি সুর")
                     ),
                     cameras = defaultThreeCameras(son2, mom2)
@@ -311,12 +313,10 @@ object StoryTemplateCatalog {
             subtitle = "২ দৃশ্য • রিকশায় শহর ঘোরা ও পার্কে গল্প",
             category = "শহর",
             badgeText = "২ দৃশ্য • রিকশা",
-            starterScript = "লিও: করিম ভাই, তাড়াতাড়ি পার্কের গেটে চলেন তো!\nকরিম ভাই: কোনো চিন্তা নাই ভাইজান, পাঁচ মিনিটে পৌঁছে দিচ্ছি!",
+            starterScript = "রিকশাচালক করিম ভাই ও লিওর শহর ঘোরার ভিজুয়াল দৃশ্য।",
             scenesBuilder = {
                 val karim = SceneCharacterInstance("t_rick_karim", "char_rickshaw_karim", "করিম ভাই", x = 0.25f, y = 0.77f, facingRight = true, zOrder = 2)
                 val leo = SceneCharacterInstance("t_rick_leo", "char_leo", "লিও", x = 0.74f, y = 0.77f, facingRight = false, zOrder = 3)
-                val l1 = "করিম ভাই, সামনে পার্কের দিকে চলেন!"
-                val l2 = "উঠে বসুন ভাইজান, একদম সময়মতো পৌঁছে দেবো!"
 
                 val scene1 = StudioScene(
                     id = UUID.randomUUID().toString(),
@@ -329,11 +329,10 @@ object StoryTemplateCatalog {
                     ),
                     motionClips = listOf(
                         MotionClip(UUID.randomUUID().toString(), karim.id, MotionPreset.RIDE_RICKSHAW, 0L, 4200L),
-                        MotionClip(UUID.randomUUID().toString(), leo.id, MotionPreset.WAVE, 500L, 2400L)
+                        MotionClip(UUID.randomUUID().toString(), leo.id, MotionPreset.WAVE, 500L, 2400L),
+                        MotionClip(UUID.randomUUID().toString(), leo.id, MotionPreset.TALK_SILENT, 2600L, 5200L)
                     ),
                     audioClips = listOf(
-                        dialogueClip(leo.id, "লিও", l1, 800L, 2300L, VoiceCharacterType.MALE_ADULT, VoiceEmotion.EXCITED),
-                        dialogueClip(karim.id, "করিম ভাই", l2, 3400L, 2600L, VoiceCharacterType.MALE_ADULT, VoiceEmotion.HAPPY),
                         musicClip("music_comedy", "শহরের তালে")
                     ),
                     cameras = defaultThreeCameras(karim, leo)
@@ -348,11 +347,10 @@ object StoryTemplateCatalog {
                     durationMs = 6000L,
                     characters = listOf(leo2, maya2),
                     motionClips = listOf(
+                        MotionClip(UUID.randomUUID().toString(), leo2.id, MotionPreset.TALK_SILENT, 600L, 2600L),
                         MotionClip(UUID.randomUUID().toString(), maya2.id, MotionPreset.CLAP, 2600L, 4800L)
                     ),
                     audioClips = listOf(
-                        dialogueClip(leo2.id, "লিও", "এই যে মায়া, আমি চলে এসেছি!", 700L, 2100L, VoiceCharacterType.MALE_ADULT, VoiceEmotion.HAPPY),
-                        dialogueClip(maya2.id, "মায়া", "দারুণ! চলো আমাদের নতুন কার্টুন শুটিং শুরু করি!", 3000L, 2400L, VoiceCharacterType.FEMALE_ADULT, VoiceEmotion.EXCITED),
                         musicClip("music_happy", "পার্কে সুর")
                     ),
                     cameras = defaultThreeCameras(leo2, maya2)
@@ -367,7 +365,7 @@ object StoryTemplateCatalog {
             subtitle = "১ দৃশ্য • রফিক ও তুলির মজার গল্প ও পড়াশোনা",
             category = "শিক্ষা ও মজা",
             badgeText = "১ দৃশ্য • মজার",
-            starterScript = "তুলি: রফিক, আজ আমাদের বিজ্ঞান মেলায় পুরস্কার দিয়েছে!\nরফিক: বাহ! আমরা সবাই মিলে দারুণ একটা প্রজেক্ট বানিয়েছি!",
+            starterScript = "স্কুল মাঠে রফিক ও তুলির খুশিতে লাফানো ও হাততালির দৃশ্য।",
             scenesBuilder = {
                 val rafiq = SceneCharacterInstance("t_sch_r", "char_student_rafiq", "রফিক", x = 0.32f, y = 0.77f, facingRight = true, zOrder = 2)
                 val tuli = SceneCharacterInstance("t_sch_t", "char_student_tuli", "তুলি", x = 0.68f, y = 0.77f, facingRight = false, zOrder = 3)
@@ -379,15 +377,14 @@ object StoryTemplateCatalog {
                     characters = listOf(rafiq, tuli),
                     motionClips = listOf(
                         MotionClip(UUID.randomUUID().toString(), tuli.id, MotionPreset.EMOTION_HAPPY, 400L, 2200L),
-                        MotionClip(UUID.randomUUID().toString(), rafiq.id, MotionPreset.CLAP, 3400L, 5600L)
+                        MotionClip(UUID.randomUUID().toString(), tuli.id, MotionPreset.TALK_SILENT, 2200L, 3600L),
+                        MotionClip(UUID.randomUUID().toString(), rafiq.id, MotionPreset.CLAP, 3600L, 5800L)
                     ),
                     faceClips = listOf(
                         FaceClip(UUID.randomUUID().toString(), tuli.id, FacialExpression.LAUGH, startTimeMs = 0L, endTimeMs = 6800L),
                         FaceClip(UUID.randomUUID().toString(), rafiq.id, FacialExpression.SMILE, startTimeMs = 0L, endTimeMs = 6800L)
                     ),
                     audioClips = listOf(
-                        dialogueClip(tuli.id, "তুলি", "রফিক, আজ আমাদের বিজ্ঞান মেলায় প্রথম পুরস্কার দিয়েছে!", 700L, 2600L, VoiceCharacterType.CHILD_GIRL, VoiceEmotion.EXCITED),
-                        dialogueClip(rafiq.id, "রফিক", "বাহ! আমাদের পরিশ্রম সার্থক হয়েছে!", 3600L, 2400L, VoiceCharacterType.CHILD_BOY, VoiceEmotion.HAPPY),
                         musicClip("music_happy", "স্কুল আনন্দ সুর")
                     ),
                     cameras = defaultThreeCameras(rafiq, tuli)
@@ -401,7 +398,7 @@ object StoryTemplateCatalog {
             subtitle = "১ দৃশ্য • দাদুর কাছে নাতনির মজার রূপকথার গল্প শোনা",
             category = "গল্প ও প্রকৃতি",
             badgeText = "১ দৃশ্য • বিকেল",
-            starterScript = "তুলি: দাদু, আজকে নদীর পাড়ে বসে একটা রূপকথার গল্প বলো না!\nহাজী দাদু: শোনো তবে দিদিভাই, অনেক আগে এই নদীতে সোনার নৌকা চলতো...",
+            starterScript = "নদীর ঘাটে সোনালি বিকেলে দাদু ও তুলির নীরব গল্প বলার দৃশ্য।",
             scenesBuilder = {
                 val dada = SceneCharacterInstance("t_riv_dada", "char_dada", "হাজী দাদু", x = 0.34f, y = 0.77f, facingRight = true, zOrder = 2)
                 val tuli = SceneCharacterInstance("t_riv_tuli", "char_student_tuli", "তুলি", x = 0.66f, y = 0.77f, facingRight = false, zOrder = 3)
@@ -413,13 +410,15 @@ object StoryTemplateCatalog {
                     weather = WeatherType.LEAVES,
                     durationMs = 7200L,
                     characters = listOf(dada, tuli),
+                    motionClips = listOf(
+                        MotionClip(UUID.randomUUID().toString(), tuli.id, MotionPreset.TALK_SILENT, 600L, 3000L),
+                        MotionClip(UUID.randomUUID().toString(), dada.id, MotionPreset.TALK_SILENT, 3200L, 6800L)
+                    ),
                     faceClips = listOf(
                         FaceClip(UUID.randomUUID().toString(), dada.id, FacialExpression.SMILE, startTimeMs = 0L, endTimeMs = 7200L),
                         FaceClip(UUID.randomUUID().toString(), tuli.id, FacialExpression.SURPRISED, startTimeMs = 3400L, endTimeMs = 7200L)
                     ),
                     audioClips = listOf(
-                        dialogueClip(tuli.id, "তুলি", "দাদু, নদীর পাড়ে বসে একটা দারুণ গল্প বলো না!", 700L, 2400L, VoiceCharacterType.CHILD_GIRL, VoiceEmotion.HAPPY),
-                        dialogueClip(dada.id, "হাজী দাদু", "শোনো তবে, এই নদীতে একদিন সোনার পালতোলা নৌকা এসেছিল!", 3400L, 3100L, VoiceCharacterType.ELDER, VoiceEmotion.NORMAL),
                         musicClip("music_sad", "নদীর শান্ত সুর")
                     ),
                     cameras = defaultThreeCameras(dada, tuli)
@@ -433,7 +432,7 @@ object StoryTemplateCatalog {
             subtitle = "১ দৃশ্য • মোবাইলে জরুরি কল ও মজার প্রতিক্রিয়া",
             category = "কমেডি",
             badgeText = "১ দৃশ্য • কল",
-            starterScript = "মায়া: হ্যালো লিও! তুমি নাকি আজ সিনেমার অ্যাওয়ার্ড জিতেছো?\nলিও: কী বলো মায়া! সত্যি নাকি? আমি এক্ষুনি আসছি!",
+            starterScript = "মোবাইলে জরুরি কল শুনে মায়া ও লিওর অবাক হওয়ার মজার দৃশ্য।",
             scenesBuilder = {
                 val maya = SceneCharacterInstance("t_ph_maya", "char_maya", "মায়া", x = 0.30f, y = 0.77f, facingRight = true, zOrder = 2)
                 val leo = SceneCharacterInstance("t_ph_leo", "char_leo", "লিও", x = 0.68f, y = 0.77f, facingRight = false, zOrder = 3)
@@ -457,8 +456,6 @@ object StoryTemplateCatalog {
                         FaceClip(UUID.randomUUID().toString(), leo.id, FacialExpression.SURPRISED, startTimeMs = 2800L, endTimeMs = 6800L)
                     ),
                     audioClips = listOf(
-                        dialogueClip(maya.id, "মায়া", "হ্যালো লিও! তুমি নাকি আজ সিনেমার অ্যাওয়ার্ড জিতেছো?", 600L, 2500L, VoiceCharacterType.FEMALE_ADULT, VoiceEmotion.EXCITED),
-                        dialogueClip(leo.id, "লিও", "কী বলো মায়া! সত্যি নাকি? আমি এক্ষুনি আসছি!", 3400L, 2500L, VoiceCharacterType.MALE_ADULT, VoiceEmotion.SURPRISED),
                         musicClip("music_comedy", "কমেডি থিম")
                     ),
                     cameras = defaultThreeCameras(maya, leo)
@@ -468,28 +465,213 @@ object StoryTemplateCatalog {
         )
     )
 
-    private fun dialogueClip(
-        charId: String,
-        speaker: String,
-        text: String,
-        startMs: Long,
-        durMs: Long,
-        voiceType: VoiceCharacterType,
-        emotion: VoiceEmotion
-    ): AudioClip = AudioClip(
+    private fun buildParcelMissionFiveMinuteScenes(): List<StudioScene> {
+        // Scene 1 (0:00 - 1:00 = 60,000 ms): শান্ত সকাল ও হঠাৎ ছোঁ মেরে নেওয়া
+        val s1Arif = SceneCharacterInstance("pm_s1_arif", "char_arif_courier", "আরিফ", x = 0.16f, y = 0.77f, facingRight = true, zOrder = 3)
+        val s1Masud = SceneCharacterInstance("pm_s1_masud", "char_masud", "মাসুদ ভাই", x = 0.50f, y = 0.77f, facingRight = false, zOrder = 2)
+        val s1Coat1 = SceneCharacterInstance("pm_s1_coat1", "char_blackcoat_1", "কালো কোট নেতা", x = 0.78f, y = 0.77f, facingRight = false, zOrder = 4)
+        val s1Coat2 = SceneCharacterInstance("pm_s1_coat2", "char_blackcoat_2", "কালো কোট সঙ্গী", x = 0.86f, y = 0.77f, facingRight = false, zOrder = 4)
+        val scene1 = StudioScene(
+            id = UUID.randomUUID().toString(),
+            name = "১ম মিনিট: শান্ত সকাল ও পার্সেল ছিনতাই (০:০০–১:০০)",
+            background = SceneBackground.BD_TEA_STALL,
+            lighting = LightingMood.OVERCAST,
+            durationMs = 60_000L,
+            characters = listOf(s1Arif, s1Masud, s1Coat1, s1Coat2),
+            props = listOf(
+                SceneProp(UUID.randomUUID().toString(), PropType.BICYCLE, "সাইকেল", x = 0.16f, y = 0.78f, attachedCharacterId = s1Arif.id, attachJoint = com.example.domain.model.RigJoint.HIP, startTimeMs = 0L, endTimeMs = 24_000L, zOrder = 1),
+                SceneProp(UUID.randomUUID().toString(), PropType.PARCEL, "জরুরি পার্সেল", x = 0.50f, y = 0.62f, attachedCharacterId = s1Masud.id, startTimeMs = 0L, endTimeMs = 22_000L, zOrder = 5),
+                SceneProp(UUID.randomUUID().toString(), PropType.PARCEL, "ছিনতাই করা পার্সেল", x = 0.78f, y = 0.62f, attachedCharacterId = s1Coat1.id, startTimeMs = 22_000L, endTimeMs = 60_000L, zOrder = 5),
+                SceneProp(UUID.randomUUID().toString(), PropType.CRATE, "গলির ঝুড়ি", x = 0.66f, y = 0.79f, startTimeMs = 0L, endTimeMs = 60_000L, zOrder = 2)
+            ),
+            motionClips = listOf(
+                MotionClip(UUID.randomUUID().toString(), s1Arif.id, MotionPreset.RIDE_BIKE, 0L, 14_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s1Masud.id, MotionPreset.TALK_SILENT, 12_000L, 21_000L),
+                MotionClip(UUID.randomUUID().toString(), s1Arif.id, MotionPreset.TALK_SILENT, 14_000L, 21_000L),
+                MotionClip(UUID.randomUUID().toString(), s1Coat1.id, MotionPreset.SNATCH, 21_000L, 25_000L, direction = -1),
+                MotionClip(UUID.randomUUID().toString(), s1Coat2.id, MotionPreset.SPRINT, 23_000L, 42_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s1Coat1.id, MotionPreset.SPRINT, 25_000L, 44_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s1Masud.id, MotionPreset.EMOTION_SURPRISED, 22_000L, 30_000L),
+                MotionClip(UUID.randomUUID().toString(), s1Arif.id, MotionPreset.RUN, 25_000L, 38_000L, direction = 1, autoFootsteps = true),
+                MotionClip(UUID.randomUUID().toString(), s1Arif.id, MotionPreset.SLIDE, 38_000L, 46_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s1Arif.id, MotionPreset.JUMP, 46_000L, 52_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s1Arif.id, MotionPreset.SPRINT, 52_000L, 60_000L, direction = 1)
+            ),
+            faceClips = listOf(
+                FaceClip(UUID.randomUUID().toString(), s1Arif.id, FacialExpression.SMILE, startTimeMs = 0L, endTimeMs = 21_000L),
+                FaceClip(UUID.randomUUID().toString(), s1Arif.id, FacialExpression.SHOCKED, startTimeMs = 21_000L, endTimeMs = 30_000L),
+                FaceClip(UUID.randomUUID().toString(), s1Arif.id, FacialExpression.ANGRY, startTimeMs = 30_000L, endTimeMs = 60_000L),
+                FaceClip(UUID.randomUUID().toString(), s1Coat1.id, FacialExpression.ANGRY, startTimeMs = 0L, endTimeMs = 60_000L)
+            ),
+            audioClips = listOf(
+                sfxClip("footstep_concrete", "দৌড় ও ধাওয়ার শব্দ", 25_000L, 4000L),
+                musicClip("music_comedy", "সকালের তাড়া ও অ্যাকশন সুর")
+            ),
+            cameras = defaultThreeCameras(s1Arif, s1Coat1)
+        ).let { AutomationEngine.generateAutoCameraCuts(it) }
+
+        // Scene 2 (1:00 - 2:00 = 60,000 ms): বাজারের জঞ্জাল ও ছাদের দৌড়
+        val s2Arif = SceneCharacterInstance("pm_s2_arif", "char_arif_courier", "আরিফ", x = 0.22f, y = 0.77f, facingRight = true, zOrder = 3)
+        val s2Coat1 = SceneCharacterInstance("pm_s2_coat1", "char_blackcoat_1", "কালো কোট নেতা", x = 0.62f, y = 0.77f, facingRight = true, zOrder = 4)
+        val s2Coat2 = SceneCharacterInstance("pm_s2_coat2", "char_blackcoat_2", "কালো কোট সঙ্গী", x = 0.74f, y = 0.77f, facingRight = true, zOrder = 4)
+        val scene2 = StudioScene(
+            id = UUID.randomUUID().toString(),
+            name = "২য় মিনিট: বাজারের জঞ্জাল ও ছাদের দৌড় (১:০০–২:০০)",
+            background = SceneBackground.MARKET,
+            lighting = LightingMood.DAYLIGHT,
+            durationMs = 60_000L,
+            characters = listOf(s2Arif, s2Coat1, s2Coat2),
+            props = listOf(
+                SceneProp(UUID.randomUUID().toString(), PropType.CRATE, "সবজির ক্যারেট", x = 0.44f, y = 0.79f, zOrder = 2),
+                SceneProp(UUID.randomUUID().toString(), PropType.CART, "ঠেলাগাড়ি", x = 0.56f, y = 0.78f, zOrder = 2),
+                SceneProp(UUID.randomUUID().toString(), PropType.PARCEL, "পার্সেল বক্স", x = 0.64f, y = 0.62f, attachedCharacterId = s2Coat1.id, zOrder = 5),
+                SceneProp(UUID.randomUUID().toString(), PropType.SCAFFOLD, "ছাদের রড", x = 0.80f, y = 0.54f, zOrder = 1)
+            ),
+            motionClips = listOf(
+                MotionClip(UUID.randomUUID().toString(), s2Coat1.id, MotionPreset.RUN, 0L, 18_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s2Coat2.id, MotionPreset.PUSH, 8_000L, 16_000L, direction = -1),
+                MotionClip(UUID.randomUUID().toString(), s2Arif.id, MotionPreset.SPRINT, 0L, 18_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s2Arif.id, MotionPreset.SOMERSAULT, 18_000L, 28_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s2Arif.id, MotionPreset.JUMP, 28_000L, 38_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s2Arif.id, MotionPreset.HANG_ROD, 38_000L, 52_000L),
+                MotionClip(UUID.randomUUID().toString(), s2Coat1.id, MotionPreset.SPRINT, 30_000L, 58_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s2Arif.id, MotionPreset.JUMP, 52_000L, 60_000L, direction = 1)
+            ),
+            faceClips = listOf(
+                FaceClip(UUID.randomUUID().toString(), s2Arif.id, FacialExpression.ANGRY, startTimeMs = 0L, endTimeMs = 38_000L),
+                FaceClip(UUID.randomUUID().toString(), s2Arif.id, FacialExpression.SURPRISED, startTimeMs = 38_000L, endTimeMs = 60_000L)
+            ),
+            audioClips = listOf(
+                sfxClip("footstep_wood", "ছাদের কাঠ ও লাফ", 18_000L, 4000L),
+                musicClip("music_comedy", "বাজার ধাওয়ার তালে")
+            ),
+            cameras = defaultThreeCameras(s2Arif, s2Coat1)
+        ).let { AutomationEngine.generateAutoCameraCuts(it) }
+
+        // Scene 3 (2:00 - 3:00 = 60,000 ms): নির্মাণাধীন ভবনে সংঘাত
+        val s3Arif = SceneCharacterInstance("pm_s3_arif", "char_arif_courier", "আরিফ", x = 0.28f, y = 0.77f, facingRight = true, zOrder = 3)
+        val s3Coat1 = SceneCharacterInstance("pm_s3_coat1", "char_blackcoat_1", "কালো কোট নেতা", x = 0.64f, y = 0.77f, facingRight = false, zOrder = 4)
+        val s3Coat2 = SceneCharacterInstance("pm_s3_coat2", "char_blackcoat_2", "কালো কোট সঙ্গী", x = 0.78f, y = 0.77f, facingRight = false, zOrder = 4)
+        val scene3 = StudioScene(
+            id = UUID.randomUUID().toString(),
+            name = "৩য় মিনিট: নির্মাণাধীন ভবনে সংঘাত (২:০০–৩:০০)",
+            background = SceneBackground.CONSTRUCTION_SITE,
+            lighting = LightingMood.DAYLIGHT,
+            durationMs = 60_000L,
+            characters = listOf(s3Arif, s3Coat1, s3Coat2),
+            props = listOf(
+                SceneProp(UUID.randomUUID().toString(), PropType.SCAFFOLD, "বাঁশের মাচা", x = 0.48f, y = 0.72f, zOrder = 1),
+                SceneProp(UUID.randomUUID().toString(), PropType.SANDBAG, "বালির বস্তা", x = 0.40f, y = 0.79f, zOrder = 2),
+                SceneProp(UUID.randomUUID().toString(), PropType.PARCEL, "পার্সেল বক্স", x = 0.62f, y = 0.62f, attachedCharacterId = s3Coat1.id, startTimeMs = 0L, endTimeMs = 40_000L, zOrder = 5),
+                SceneProp(UUID.randomUUID().toString(), PropType.PARCEL, "উদ্ধার করা পার্সেল", x = 0.34f, y = 0.62f, attachedCharacterId = s3Arif.id, startTimeMs = 40_000L, endTimeMs = 60_000L, zOrder = 5)
+            ),
+            motionClips = listOf(
+                MotionClip(UUID.randomUUID().toString(), s3Arif.id, MotionPreset.ROLL_PUSH, 0L, 14_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s3Coat2.id, MotionPreset.FALL, 12_000L, 20_000L),
+                MotionClip(UUID.randomUUID().toString(), s3Arif.id, MotionPreset.PULL, 18_000L, 30_000L),
+                MotionClip(UUID.randomUUID().toString(), s3Coat1.id, MotionPreset.THROW, 32_000L, 40_000L),
+                MotionClip(UUID.randomUUID().toString(), s3Arif.id, MotionPreset.CATCH, 40_000L, 48_000L),
+                MotionClip(UUID.randomUUID().toString(), s3Arif.id, MotionPreset.HANG_ROD, 48_000L, 60_000L)
+            ),
+            faceClips = listOf(
+                FaceClip(UUID.randomUUID().toString(), s3Arif.id, FacialExpression.ANGRY, startTimeMs = 0L, endTimeMs = 40_000L),
+                FaceClip(UUID.randomUUID().toString(), s3Arif.id, FacialExpression.SHOCKED, startTimeMs = 40_000L, endTimeMs = 60_000L)
+            ),
+            audioClips = listOf(
+                sfxClip("footstep_concrete", "নির্মাণস্থলের ধাক্কা", 10_000L, 4000L),
+                musicClip("music_comedy", "চরম উত্তেজনার সুর")
+            ),
+            cameras = defaultThreeCameras(s3Arif, s3Coat1)
+        ).let { AutomationEngine.generateAutoCameraCuts(it) }
+
+        // Scene 4 (3:00 - 4:00 = 60,000 ms): চলন্ত ট্রাক ও মোটরসাইকেল ধাওয়া
+        val s4Arif = SceneCharacterInstance("pm_s4_arif", "char_arif_courier", "আরিফ", x = 0.42f, y = 0.77f, facingRight = true, zOrder = 3)
+        val s4Coat1 = SceneCharacterInstance("pm_s4_coat1", "char_blackcoat_1", "কালো কোট নেতা", x = 0.18f, y = 0.77f, facingRight = true, zOrder = 4)
+        val s4Coat2 = SceneCharacterInstance("pm_s4_coat2", "char_blackcoat_2", "কালো কোট সঙ্গী", x = 0.78f, y = 0.77f, facingRight = false, zOrder = 4)
+        val scene4 = StudioScene(
+            id = UUID.randomUUID().toString(),
+            name = "৪র্থ মিনিট: চলন্ত ট্রাক ও বাইক ধাওয়া (৩:০০–৪:০০)",
+            background = SceneBackground.BD_CITY_STREET,
+            lighting = LightingMood.DAYLIGHT,
+            durationMs = 60_000L,
+            characters = listOf(s4Arif, s4Coat1, s4Coat2),
+            props = listOf(
+                SceneProp(UUID.randomUUID().toString(), PropType.TRUCK, "মালবাহী ট্রাক", x = 0.42f, y = 0.78f, attachedCharacterId = s4Arif.id, attachJoint = com.example.domain.model.RigJoint.HIP, startTimeMs = 0L, endTimeMs = 34_000L, zOrder = 1),
+                SceneProp(UUID.randomUUID().toString(), PropType.MOTORBIKE, "মোটরসাইকেল", x = 0.18f, y = 0.78f, attachedCharacterId = s4Coat1.id, attachJoint = com.example.domain.model.RigJoint.HIP, startTimeMs = 14_000L, endTimeMs = 54_000L, zOrder = 2),
+                SceneProp(UUID.randomUUID().toString(), PropType.PARCEL, "পার্সেল বক্স", x = 0.46f, y = 0.62f, attachedCharacterId = s4Arif.id, zOrder = 5)
+            ),
+            motionClips = listOf(
+                MotionClip(UUID.randomUUID().toString(), s4Arif.id, MotionPreset.FALL, 0L, 6_000L),
+                MotionClip(UUID.randomUUID().toString(), s4Arif.id, MotionPreset.LANDING, 6_000L, 12_000L),
+                MotionClip(UUID.randomUUID().toString(), s4Coat1.id, MotionPreset.RIDE_BIKE, 14_000L, 50_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s4Arif.id, MotionPreset.DODGE, 22_000L, 34_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s4Arif.id, MotionPreset.JUMP, 34_000L, 42_000L),
+                MotionClip(UUID.randomUUID().toString(), s4Arif.id, MotionPreset.SPRINT, 42_000L, 60_000L, direction = 1)
+            ),
+            faceClips = listOf(
+                FaceClip(UUID.randomUUID().toString(), s4Arif.id, FacialExpression.SURPRISED, startTimeMs = 0L, endTimeMs = 15_000L),
+                FaceClip(UUID.randomUUID().toString(), s4Arif.id, FacialExpression.ANGRY, startTimeMs = 15_000L, endTimeMs = 60_000L)
+            ),
+            audioClips = listOf(
+                sfxClip("footstep_concrete", "রাস্তায় ধাওয়ার শব্দ", 20_000L, 4000L),
+                musicClip("music_comedy", "হাই-স্পিড অ্যাকশন সুর")
+            ),
+            cameras = defaultThreeCameras(s4Arif, s4Coat1)
+        ).let { AutomationEngine.generateAutoCameraCuts(it) }
+
+        // Scene 5 (4:00 - 5:00 = 60,000 ms): রেলস্টেশনে শেষ মুহূর্ত ও ডেলিভারি
+        val s5Arif = SceneCharacterInstance("pm_s5_arif", "char_arif_courier", "আরিফ", x = 0.24f, y = 0.77f, facingRight = true, zOrder = 3)
+        val s5Masud = SceneCharacterInstance("pm_s5_masud", "char_masud", "মাসুদ ভাই", x = 0.72f, y = 0.77f, facingRight = false, zOrder = 2)
+        val s5Coat1 = SceneCharacterInstance("pm_s5_coat1", "char_blackcoat_1", "কালো কোট নেতা", x = 0.12f, y = 0.77f, facingRight = true, zOrder = 4)
+        val scene5 = StudioScene(
+            id = UUID.randomUUID().toString(),
+            name = "৫ম মিনিট: রেলস্টেশনে শেষ মুহূর্ত ও জয় (৪:০০–৫:০০)",
+            background = SceneBackground.TRAIN_STATION,
+            lighting = LightingMood.GOLDEN_HOUR,
+            durationMs = 60_000L,
+            characters = listOf(s5Arif, s5Masud, s5Coat1),
+            props = listOf(
+                SceneProp(UUID.randomUUID().toString(), PropType.TRAIN, "মালগাড়ি / ট্রেন", x = 0.78f, y = 0.72f, startTimeMs = 0L, endTimeMs = 60_000L, zOrder = 1),
+                SceneProp(UUID.randomUUID().toString(), PropType.PARCEL, "সফল পার্সেল", x = 0.30f, y = 0.62f, attachedCharacterId = s5Arif.id, startTimeMs = 0L, endTimeMs = 42_000L, zOrder = 5),
+                SceneProp(UUID.randomUUID().toString(), PropType.PARCEL, "ডেলিভারি পার্সেল", x = 0.68f, y = 0.62f, attachedCharacterId = s5Masud.id, startTimeMs = 42_000L, endTimeMs = 60_000L, zOrder = 5)
+            ),
+            motionClips = listOf(
+                MotionClip(UUID.randomUUID().toString(), s5Coat1.id, MotionPreset.RUN, 0L, 26_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s5Arif.id, MotionPreset.SPRINT, 0L, 18_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s5Arif.id, MotionPreset.CREEP_GAP, 18_000L, 32_000L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), s5Arif.id, MotionPreset.GIVE_OBJECT, 34_000L, 44_000L),
+                MotionClip(UUID.randomUUID().toString(), s5Masud.id, MotionPreset.RECEIVE_OBJECT, 34_000L, 44_000L),
+                MotionClip(UUID.randomUUID().toString(), s5Coat1.id, MotionPreset.EMOTION_ANGRY, 36_000L, 48_000L),
+                MotionClip(UUID.randomUUID().toString(), s5Arif.id, MotionPreset.PANT_SMILE, 45_000L, 60_000L),
+                MotionClip(UUID.randomUUID().toString(), s5Masud.id, MotionPreset.WAVE, 46_000L, 60_000L)
+            ),
+            faceClips = listOf(
+                FaceClip(UUID.randomUUID().toString(), s5Arif.id, FacialExpression.ANGRY, startTimeMs = 0L, endTimeMs = 34_000L),
+                FaceClip(UUID.randomUUID().toString(), s5Arif.id, FacialExpression.LAUGH, startTimeMs = 34_000L, endTimeMs = 60_000L),
+                FaceClip(UUID.randomUUID().toString(), s5Masud.id, FacialExpression.LAUGH, startTimeMs = 34_000L, endTimeMs = 60_000L)
+            ),
+            audioClips = listOf(
+                sfxClip("footstep_concrete", "স্টেশনের প্ল্যাটফর্ম", 0L, 4000L),
+                musicClip("music_happy", "বিজয়ের সোনালি বিকেল সুর")
+            ),
+            cameras = defaultThreeCameras(s5Arif, s5Masud)
+        ).let { AutomationEngine.generateAutoCameraCuts(it) }
+
+        return listOf(scene1, scene2, scene3, scene4, scene5)
+    }
+
+    private fun sfxClip(assetId: String, title: String, startMs: Long, durMs: Long): AudioClip = AudioClip(
         id = UUID.randomUUID().toString(),
-        title = "$speaker: ${text.take(18)}",
-        trackType = AudioTrackType.DIALOGUE,
-        sourceType = AudioSourceType.TTS_OFFLINE,
-        characterInstanceId = charId,
+        title = title,
+        trackType = AudioTrackType.SFX,
+        sourceType = AudioSourceType.BUILTIN,
+        assetId = assetId,
         startTimeMs = startMs,
         trimStartMs = 0L,
         trimEndMs = durMs,
         originalDurationMs = durMs,
-        waveformPeaks = LipSyncEngine.generateWaveformPeaksForDialogue(text, durMs),
-        dialogueText = text,
-        voiceCharacter = voiceType,
-        voiceEmotion = emotion
+        volume = 0.65f,
+        loop = true
     )
 
     private fun musicClip(assetId: String, title: String): AudioClip = AudioClip(
@@ -506,9 +688,13 @@ object StoryTemplateCatalog {
         loop = true
     )
 
-    private fun defaultThreeCameras(c1: SceneCharacterInstance, c2: SceneCharacterInstance): List<CameraNode> = listOf(
-        CameraNode("cam1", "ক্যামেরা ১: পুরো দৃশ্য", zoom = CameraAnglePreset.WIDE_SHOT.zoom, anglePreset = CameraAnglePreset.WIDE_SHOT),
-        CameraNode("cam2", "ক্যামেরা ২: ${c1.name}", panX = (c1.x - 0.5f), panY = -0.10f, zoom = 1.6f, anglePreset = CameraAnglePreset.CLOSE_UP, followCharacterId = c1.id),
-        CameraNode("cam3", "ক্যামেরা ৩: ${c2.name}", panX = (c2.x - 0.5f), panY = -0.10f, zoom = 1.6f, anglePreset = CameraAnglePreset.CLOSE_UP, followCharacterId = c2.id)
-    )
+    private fun defaultThreeCameras(c1: SceneCharacterInstance, c2: SceneCharacterInstance): List<CameraNode> {
+        val (p1x, p1y, z1) = AnimationEvaluator.clampCameraToBounds(c1.x - 0.5f, -0.10f, 1.6f)
+        val (p2x, p2y, z2) = AnimationEvaluator.clampCameraToBounds(c2.x - 0.5f, -0.10f, 1.6f)
+        return listOf(
+            CameraNode("cam1", "ক্যামেরা ১: পুরো দৃশ্য", zoom = CameraAnglePreset.WIDE_SHOT.zoom, anglePreset = CameraAnglePreset.WIDE_SHOT),
+            CameraNode("cam2", "ক্যামেরা ২: ${c1.name}", panX = p1x, panY = p1y, zoom = z1, anglePreset = CameraAnglePreset.CLOSE_UP, followCharacterId = c1.id),
+            CameraNode("cam3", "ক্যামেরা ৩: ${c2.name}", panX = p2x, panY = p2y, zoom = z2, anglePreset = CameraAnglePreset.CLOSE_UP, followCharacterId = c2.id)
+        )
+    }
 }

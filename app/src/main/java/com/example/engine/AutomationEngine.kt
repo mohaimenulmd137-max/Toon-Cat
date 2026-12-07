@@ -357,28 +357,38 @@ object AutomationEngine {
             id = "cam_wide",
             name = "ক্যামেরা ১: ওয়াইড দৃশ্য",
             panX = 0f,
-            panY = 0.02f,
+            panY = 0f,
             zoom = CameraAnglePreset.WIDE_SHOT.zoom,
             anglePreset = CameraAnglePreset.WIDE_SHOT
         )
         val firstChar = scene.characters.firstOrNull()
         val secondChar = scene.characters.getOrNull(1)
 
+        val (panAx, panAy, zoomA) = AnimationEvaluator.clampCameraToBounds(
+            panX = ((firstChar?.x ?: 0.35f) - 0.5f) * 0.9f,
+            panY = -0.10f,
+            zoom = 1.68f
+        )
         val camA = CameraNode(
             id = "cam_char_a",
             name = "ক্যামেরা ২: ${firstChar?.name ?: "প্রধান"} ক্লোজ-আপ",
-            panX = ((firstChar?.x ?: 0.35f) - 0.5f) * 0.9f,
-            panY = -0.10f,
-            zoom = 1.68f,
+            panX = panAx,
+            panY = panAy,
+            zoom = zoomA,
             anglePreset = CameraAnglePreset.CLOSE_UP,
             followCharacterId = firstChar?.id
+        )
+        val (panBx, panBy, zoomB) = AnimationEvaluator.clampCameraToBounds(
+            panX = ((secondChar?.x ?: 0.65f) - 0.5f) * 0.9f,
+            panY = -0.10f,
+            zoom = 1.68f
         )
         val camB = CameraNode(
             id = "cam_char_b",
             name = "ক্যামেরা ৩: ${secondChar?.name ?: "সহ-অভিনেতা"} ক্লোজ-আপ",
-            panX = ((secondChar?.x ?: 0.65f) - 0.5f) * 0.9f,
-            panY = -0.10f,
-            zoom = 1.68f,
+            panX = panBx,
+            panY = panBy,
+            zoom = zoomB,
             anglePreset = CameraAnglePreset.CLOSE_UP,
             followCharacterId = secondChar?.id
         )
@@ -388,16 +398,17 @@ object AutomationEngine {
         val cuts = mutableListOf<CameraCutClip>()
         cuts += CameraCutClip(UUID.randomUUID().toString(), camWide.id, 0L, (total * 0.25f).toLong(), CameraMotionType.ZOOM_IN)
 
-        val dialogueClips = scene.audioClips.filter { it.trackType == AudioTrackType.DIALOGUE || it.trackType == AudioTrackType.VOICE }
-        if (dialogueClips.isNotEmpty()) {
-            dialogueClips.forEachIndexed { idx, clip ->
+        val motionCuts = scene.motionClips.sortedBy { it.startTimeMs }.filter { it.endTimeMs > it.startTimeMs }
+        if (motionCuts.isNotEmpty()) {
+            motionCuts.take(6).forEachIndexed { idx, clip ->
                 val targetCam = if (clip.characterInstanceId == secondChar?.id && secondChar != null) camB.id else camA.id
                 cuts += CameraCutClip(
                     id = UUID.randomUUID().toString(),
                     cameraId = targetCam,
                     startTimeMs = clip.startTimeMs,
                     endTimeMs = clip.endTimeMs.coerceAtMost(total),
-                    motionType = if (idx % 2 == 0) CameraMotionType.SMOOTH_TRANSITION else CameraMotionType.DOLLY
+                    motionType = if (idx % 2 == 0) CameraMotionType.SMOOTH_TRANSITION else CameraMotionType.FOLLOW,
+                    targetCharacterId = clip.characterInstanceId
                 )
             }
         } else {

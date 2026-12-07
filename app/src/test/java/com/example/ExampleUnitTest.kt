@@ -164,7 +164,7 @@ class ExampleUnitTest {
             endTimeMs = 2000L,
             motionType = com.example.domain.model.CameraMotionType.FOLLOW,
             targetCharacterId = "ca",
-            targetZoom = 1.5f
+            targetZoom = 1.85f
         )
         val cutB = com.example.domain.model.CameraCutClip(
             id = "cut_b",
@@ -173,7 +173,7 @@ class ExampleUnitTest {
             endTimeMs = 5000L,
             motionType = com.example.domain.model.CameraMotionType.SMOOTH_TRANSITION,
             targetCharacterId = "cb",
-            targetZoom = 1.6f
+            targetZoom = 1.85f
         )
         val scene = StudioScene(
             id = "s_cam",
@@ -494,7 +494,216 @@ class ExampleUnitTest {
         assertEquals(4500L, ranges[1].startMs)
         assertEquals(10700L, ranges[1].endMs)
     }
+
+    @Test
+    fun `hero banner squad characters use signature styles and new visual traits`() {
+        val library = ProjectRepository.defaultCharacterLibrary().associateBy { it.id }
+        val leo = library["char_leo"]!!
+        val nova = library["char_nova"]!!
+        val tony = library["char_tony"]!!
+        val montu = library["char_montu"]!!
+
+        assertEquals(com.example.domain.model.HairStyle.SPIKY, leo.hair.style)
+        assertEquals(com.example.domain.model.GlassesStyle.SQUARE, leo.clothing.glassesStyle)
+        assertEquals(com.example.domain.model.TopClothingStyle.HOODIE, leo.clothing.topStyle)
+
+        assertEquals(com.example.domain.model.GlassesStyle.HERO_MASK, nova.clothing.glassesStyle)
+        assertEquals(com.example.domain.model.BodyAccessory.CAPE, nova.clothing.accessory)
+
+        assertEquals(com.example.domain.model.HairStyle.TUFT, tony.hair.style)
+        assertEquals(com.example.domain.model.NoseStyle.LONG_COMIC, tony.face.noseStyle)
+
+        assertEquals(com.example.domain.model.HairStyle.POMPADOUR, montu.hair.style)
+        assertEquals(com.example.domain.model.BodyShape.ROUND, montu.body.bodyShape)
+    }
+
+    @Test
+    fun `camera viewport clamping keeps stage strictly inside screen bounds at any pan zoom or preset`() {
+        val extremeCam = com.example.domain.model.CameraNode(
+            id = "cam_ext",
+            name = "Extreme",
+            panX = 0.85f,
+            panY = -0.90f,
+            zoom = 0.65f,
+            rotationDeg = 20f
+        )
+        val scene = StudioScene(
+            id = "s_bounds",
+            name = "Bounds Check",
+            durationMs = 4000L,
+            cameras = listOf(extremeCam)
+        )
+        val evalCam = AnimationEvaluator.evaluateScene(scene, 1000L).camera
+        assertTrue(evalCam.zoom >= 1.0f)
+        val maxSafePan = (0.5f - 0.5f / evalCam.zoom) + 0.001f
+        assertTrue(kotlin.math.abs(evalCam.panX) <= maxSafePan)
+        assertTrue(kotlin.math.abs(evalCam.panY) <= maxSafePan)
+
+        // All CameraAnglePreset presets must remain bounded >= 1.0 zoom
+        com.example.domain.model.CameraAnglePreset.entries.forEach { preset ->
+            val (px, py, z) = AnimationEvaluator.clampCameraToBounds(preset.panX, preset.panY, preset.zoom, preset.rotationDeg)
+            assertTrue(z >= 1.0f)
+            assertEquals(preset.zoom.coerceAtLeast(1.0f), z, 0.25f)
+            assertTrue(kotlin.math.abs(px) <= 0.5f - 0.5f / z + 0.001f)
+            assertTrue(kotlin.math.abs(py) <= 0.5f - 0.5f / z + 0.001f)
+        }
+    }
+
+    @Test
+    fun `five minute parcel mission template builds 5 contiguous minutes with zero voice clips`() {
+        val library = ProjectRepository.defaultCharacterLibrary()
+        val parcelTmpl = com.example.engine.StoryTemplateCatalog.templates.firstOrNull {
+            it.id == "tpl_parcel_mission_5min"
+        }
+        assertTrue(parcelTmpl != null)
+        val proj = parcelTmpl!!.toAnimationProject(library)
+        assertEquals(5, proj.scenes.size)
+        assertEquals(300_000L, proj.scenes.sumOf { it.durationMs })
+
+        // Verify neither templates nor starter projects contain DIALOGUE or VOICE clips
+        com.example.engine.StoryTemplateCatalog.templates.forEach { tmpl ->
+            val p = tmpl.toAnimationProject(library)
+            p.scenes.forEach { sc ->
+                assertTrue(
+                    sc.audioClips.none {
+                        it.trackType == com.example.domain.model.AudioTrackType.DIALOGUE ||
+                            it.trackType == com.example.domain.model.AudioTrackType.VOICE
+                    }
+                )
+            }
+        }
+        ProjectRepository.defaultStarterProjects().forEach { starter ->
+            starter.scenes.forEach { sc ->
+                assertTrue(
+                    sc.audioClips.none {
+                        it.trackType == com.example.domain.model.AudioTrackType.DIALOGUE ||
+                            it.trackType == com.example.domain.model.AudioTrackType.VOICE
+                    }
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `smart voice director builds multi-scene conversational story with continuity and zero tts`() {
+        val library = ProjectRepository.defaultCharacterLibrary()
+        val prompt =
+            "একটা চরিত্র আসবে আস্তে আস্তে হাঁটবে পরে আরেকটা চরিত্র আসবে তার মুখোমুখি দাঁড়াবে কথা বলবে উত্তর দিবে একে অপরকে বিদায় দিবে চলে গেল তারপর প্রথম চরিত্রটা যাবে বাড়িতে আরও লোকজন"
+        val built = com.example.engine.SmartVoiceDirectorEngine.buildStoryProjectFromVoice(
+            spokenStory = prompt,
+            availableCharacters = library
+        )
+        assertTrue(built.project.scenes.size >= 2)
+
+        val scene1 = built.project.scenes[0]
+        assertTrue(scene1.characters.size >= 2)
+
+        val hero = scene1.characters[0]
+        val second = scene1.characters[1]
+        val heroClips = scene1.motionClips.filter { it.characterInstanceId == hero.id }
+        val secondClips = scene1.motionClips.filter { it.characterInstanceId == second.id }
+
+        // Hero walks slowly
+        val slowWalk = heroClips.firstOrNull { it.preset == MotionPreset.WALK }
+        assertTrue(slowWalk != null)
+        assertTrue(slowWalk!!.speed < 0.8f)
+
+        // Both participate in silent turn-taking dialogue & goodbye wave
+        assertTrue(heroClips.any { it.preset == MotionPreset.TALK_SILENT } || secondClips.any { it.preset == MotionPreset.TALK_SILENT })
+        assertTrue(heroClips.any { it.preset == MotionPreset.WAVE } || secondClips.any { it.preset == MotionPreset.WAVE })
+
+        // Departing character exits before scene end
+        assertTrue((second.endTimeMs ?: Long.MAX_VALUE) < scene1.durationMs)
+
+        // Check continuity across walk -> next clip transition (no snap backward)
+        val walkEnd = slowWalk.endTimeMs
+        val posBeforeEnd = AnimationEvaluator.evaluateScene(scene1, walkEnd - 20L).characters.first { it.instance.id == hero.id }.x
+        val posAfterEnd = AnimationEvaluator.evaluateScene(scene1, walkEnd + 40L).characters.first { it.instance.id == hero.id }.x
+        assertEquals(posBeforeEnd, posAfterEnd, 0.04f)
+
+        // Camera zoom stays strictly >= 1.0f across timeline
+        for (t in 0L..scene1.durationMs step 1000L) {
+            val cam = AnimationEvaluator.evaluateScene(scene1, t).camera
+            assertTrue(cam.zoom >= 1.0f)
+        }
+
+        // Scene 2 moves home with crowd ("আরও লোকজন")
+        val scene2 = built.project.scenes[1]
+        assertTrue(
+            scene2.background == com.example.domain.model.SceneBackground.BD_VILLAGE_HOME ||
+                scene2.background == com.example.domain.model.SceneBackground.LIVING_ROOM
+        )
+        assertTrue(scene2.characters.size >= 3)
+
+        // Zero VOICE/DIALOGUE audio clips anywhere
+        built.project.scenes.forEach { sc ->
+            assertTrue(
+                sc.audioClips.none {
+                    it.trackType == com.example.domain.model.AudioTrackType.DIALOGUE ||
+                        it.trackType == com.example.domain.model.AudioTrackType.VOICE
+                }
+            )
+        }
+    }
+
+    @Test
+    fun `smart voice director parses custom character look and environment settings`() {
+        val library = ProjectRepository.defaultCharacterLibrary()
+        val prompt = "নীল পাঞ্জাবি, সাদা টুপি ও চশমা পরা একজন বৃদ্ধ দাদু গ্রামের চায়ের দোকানে বৃষ্টির রাতে হাঁটছে"
+        val spec = com.example.engine.SmartVoiceDirectorEngine.parseCharacterSpec(prompt)
+        val customChar = com.example.engine.SmartVoiceDirectorEngine.resolveOrBuildCharacter(spec, library)
+
+        assertEquals(com.example.domain.model.TopClothingStyle.PUNJABI, customChar.clothing.topStyle)
+        assertEquals(0xFF2563EBL, customChar.clothing.topColorHex)
+        assertEquals(com.example.domain.model.HatStyle.TUPI, customChar.clothing.hatStyle)
+        assertTrue(customChar.clothing.glassesStyle != com.example.domain.model.GlassesStyle.NONE)
+
+        val built = com.example.engine.SmartVoiceDirectorEngine.buildStoryProjectFromVoice(prompt, library)
+        val scene = built.project.scenes.first()
+        assertEquals(com.example.domain.model.SceneBackground.BD_TEA_STALL, scene.background)
+        assertEquals(com.example.domain.model.LightingMood.NIGHT, scene.lighting)
+        assertEquals(com.example.domain.model.WeatherType.RAIN, scene.weather)
+    }
+
+    @Test
+    fun `smart voice director routes universal app system voice commands`() {
+        val library = ProjectRepository.defaultCharacterLibrary()
+        val scene = ProjectRepository.defaultStarterProjects().first().scenes.first()
+        val mode = com.example.engine.VoiceDirectorMode.AUTO_SMART
+
+        val playCmd = com.example.engine.SmartVoiceDirectorEngine.interpretVoiceInput("প্লে করো", mode, library, scene)
+        assertEquals(
+            com.example.engine.VoiceControlAction.PlaybackCommand(com.example.engine.VoiceControlAction.PlaybackOp.PLAY),
+            playCmd
+        )
+
+        val pauseCmd = com.example.engine.SmartVoiceDirectorEngine.interpretVoiceInput("থামাও", mode, library, scene)
+        assertEquals(
+            com.example.engine.VoiceControlAction.PlaybackCommand(com.example.engine.VoiceControlAction.PlaybackOp.PAUSE),
+            pauseCmd
+        )
+
+        val zoomCmd = com.example.engine.SmartVoiceDirectorEngine.interpretVoiceInput("জুম ইন করো", mode, library, scene)
+        assertTrue(zoomCmd is com.example.engine.VoiceControlAction.CameraCommand && zoomCmd.op == com.example.engine.VoiceControlAction.CameraOp.ZOOM_IN)
+
+        val rainCmd = com.example.engine.SmartVoiceDirectorEngine.interpretVoiceInput("বৃষ্টি দাও", mode, library, scene)
+        assertTrue(rainCmd is com.example.engine.VoiceControlAction.EnvironmentCommand && rainCmd.weather == com.example.domain.model.WeatherType.RAIN)
+
+        val propCmd = com.example.engine.SmartVoiceDirectorEngine.interpretVoiceInput("সাইকেল দাও", mode, library, scene)
+        assertTrue(propCmd is com.example.engine.VoiceControlAction.AddPropCommand && propCmd.propType == com.example.domain.model.PropType.BICYCLE)
+
+        val exportCmd = com.example.engine.SmartVoiceDirectorEngine.interpretVoiceInput("এক্সপোর্ট যাও", mode, library, scene)
+        assertTrue(exportCmd is com.example.engine.VoiceControlAction.ExportCommand)
+
+        val undoCmd = com.example.engine.SmartVoiceDirectorEngine.interpretVoiceInput("আনডু করো", mode, library, scene)
+        assertEquals(
+            com.example.engine.VoiceControlAction.TimelineEditCommand(com.example.engine.VoiceControlAction.EditOp.UNDO),
+            undoCmd
+        )
+    }
 }
+
+
 
 
 

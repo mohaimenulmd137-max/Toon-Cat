@@ -69,8 +69,6 @@ import com.example.domain.model.RigControlMode
 import com.example.domain.model.RigJoint
 import com.example.domain.model.SceneBackground
 import com.example.domain.model.StudioScene
-import com.example.domain.model.VoiceCharacterType
-import com.example.domain.model.VoiceEmotion
 import com.example.domain.model.WeatherType
 import com.example.ui.theme.StudioAmber
 import com.example.ui.theme.StudioCoral
@@ -101,9 +99,6 @@ fun AnimationStudioPanel(
     onApplySavedPose: (CharacterPose) -> Unit,
     onSaveCustomPose: (String) -> Unit,
     onSetFaceState: (FacialExpression, EyeDirection, Boolean) -> Unit,
-    onSuggestVoiceEmotion: (String?) -> VoiceEmotion,
-    onPreviewVoice: (String, VoiceCharacterType, VoiceEmotion, Float, Float) -> Unit,
-    onSayDialogue: (String, Float, Float, VoiceCharacterType, VoiceEmotion, Boolean, Boolean) -> Unit,
     onApplyInteraction: (String, InteractionPreset) -> Unit,
     onAddProp: (PropType) -> Unit,
     onSelectProp: (String) -> Unit,
@@ -112,7 +107,7 @@ fun AnimationStudioPanel(
     initialSubTab: Int = 0
 ) {
     var subTab by remember(initialSubTab) { mutableIntStateOf(initialSubTab) }
-    val subTabs = listOf("মোশন", "রিগ ও পোজ", "মুখ ও ভয়েস", "মিথস্ক্রিয়া", "বস্তু / প্রপস")
+    val subTabs = listOf("মোশন", "রিগ ও পোজ", "মুখের ভাব ও দৃষ্টি", "মিথস্ক্রিয়া", "বস্তু / প্রপস")
 
     val selectedCharInst = scene.characters.find { it.id == selectedCharInstanceId } ?: scene.characters.firstOrNull()
     val selectedCharModel = selectedCharInst?.let { inst -> characterLibrary.find { it.id == inst.characterId } }
@@ -426,20 +421,11 @@ fun AnimationStudioPanel(
                         }
                     }
                 }
-                2 -> { // Face & Emotion-Synced Voice
+                2 -> { // Face Expression, Eye Direction & Silent Lip-Talk
                     item {
                         var expr by remember { mutableStateOf(FacialExpression.SMILE) }
                         var eyeDir by remember { mutableStateOf(EyeDirection.CENTER) }
                         var autoBlink by remember { mutableStateOf(true) }
-                        var dialogue by remember { mutableStateOf("হ্যালো বন্ধুরা! চলো আজ আমরা দারুণ একটা কার্টুন বানাই!") }
-                        var voiceChar by remember { mutableStateOf(VoiceCharacterType.MALE_ADULT) }
-                        var voiceEmotion by remember(selectedCharInst?.id) {
-                            mutableStateOf(onSuggestVoiceEmotion(selectedCharInst?.id))
-                        }
-                        var syncExpr by remember { mutableStateOf(true) }
-                        var syncMotion by remember { mutableStateOf(false) }
-                        var pitch by remember { mutableFloatStateOf(1.0f) }
-                        var speed by remember { mutableFloatStateOf(1.0f) }
 
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("মুখের ভাব (এক্সপ্রেশন) — সাথে সাথে প্রিভিউ দেখুন", style = MaterialTheme.typography.titleSmall)
@@ -468,86 +454,22 @@ fun AnimationStudioPanel(
                             }
                             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text("ভয়েস ও ইমোশন স্টুডিও", style = MaterialTheme.typography.titleSmall, color = StudioCyan)
-                                        OutlinedButton(
-                                            onClick = {
-                                                val suggested = onSuggestVoiceEmotion(selectedCharInst?.id)
-                                                voiceEmotion = suggested
-                                                expr = suggested.defaultExpression
-                                                onSetFaceState(expr, eyeDir, autoBlink)
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                        ) {
-                                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("মোশন থেকে ইমোশন", style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    }
-
-                                    Text("কণ্ঠের ধরন (পুরুষ / নারী / শিশু / বৃদ্ধ)", style = MaterialTheme.typography.labelMedium)
-                                    EnumChipRow(VoiceCharacterType.entries, voiceChar, { it.label }) { voiceChar = it }
-
-                                    Text("কণ্ঠের ইমোশন ও মোশন টোন", style = MaterialTheme.typography.labelMedium)
-                                    EnumChipRow(VoiceEmotion.entries, voiceEmotion, { it.label }) { em ->
-                                        voiceEmotion = em
-                                        expr = em.defaultExpression
-                                        onSetFaceState(expr, eyeDir, autoBlink)
-                                    }
-
-                                    OutlinedTextField(
-                                        value = dialogue,
-                                        onValueChange = { dialogue = it },
-                                        label = { Text("কী বলবে? (বাংলা বা ইংরেজি সংলাপ লিখুন)") },
-                                        modifier = Modifier.fillMaxWidth()
+                                    Text("নীরবে কথা বলার ভিজুয়াল (ভয়েস ছাড়া)", style = MaterialTheme.typography.titleSmall, color = StudioCyan)
+                                    Text(
+                                        text = "চরিত্র কথা বলার মতো ঠোঁট ও হাত নাড়াবে, কিন্তু কোনো ভয়েস বা শব্দ যোগ হবে না — পরে বাইরের এডিটরে নিজের কণ্ঠ বসাতে পারবেন।",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    LabeledSlider("ভয়েস পিচ", pitch, 0.7f..1.5f) { pitch = it }
-                                    LabeledSlider("কথা বলার গতি", speed, 0.7f..1.5f) { speed = it }
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Button(
+                                        onClick = {
+                                            onAddMotionClip(MotionPreset.TALK_SILENT, 2800L, 1.0f, 1.0f, 1, 1, false)
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = StudioCyan, contentColor = StudioObsidian),
+                                        modifier = Modifier.fillMaxWidth().testTag("silent_talk_btn")
                                     ) {
-                                        Text("ভয়েস অনুযায়ী মুখের ভাব সিঙ্ক", style = MaterialTheme.typography.bodySmall)
-                                        Switch(checked = syncExpr, onCheckedChange = { syncExpr = it })
-                                    }
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text("ইমোশন অনুযায়ী বডি মোশন যোগ", style = MaterialTheme.typography.bodySmall)
-                                        Switch(checked = syncMotion, onCheckedChange = { syncMotion = it })
-                                    }
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        OutlinedButton(
-                                            onClick = { onPreviewVoice(dialogue, voiceChar, voiceEmotion, pitch, speed) },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("শুনুন (প্রিভিউ)", maxLines = 1)
-                                        }
-                                        Button(
-                                            onClick = {
-                                                onSayDialogue(dialogue, pitch, speed, voiceChar, voiceEmotion, syncExpr, syncMotion)
-                                            },
-                                            colors = ButtonDefaults.buttonColors(containerColor = StudioCyan, contentColor = StudioObsidian),
-                                            modifier = Modifier.weight(1.3f)
-                                        ) {
-                                            Icon(Icons.Default.RecordVoiceOver, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("ভয়েস ও লিপ-সিঙ্ক তৈরি", maxLines = 1)
-                                        }
+                                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("প্লেহেডে নীরবে কথা বলা (ঠোঁট নড়া) যোগ")
                                     }
                                 }
                             }
@@ -781,8 +703,8 @@ fun SceneStudioPanel(
         item {
             LabeledSlider(
                 label = "দৃশ্যের সময়কাল",
-                value = activeScene.durationMs / 1000f,
-                range = 3f..30f,
+                value = (activeScene.durationMs / 1000f).coerceIn(3f, 90f),
+                range = 3f..90f,
                 valueFormat = { "${it.toInt()} সে." }
             ) { sec ->
                 onUpdateEnvironment(null, null, null, (sec * 1000L).toLong(), null, null)

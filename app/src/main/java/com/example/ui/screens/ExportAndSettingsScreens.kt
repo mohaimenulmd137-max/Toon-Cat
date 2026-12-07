@@ -74,7 +74,6 @@ fun ExportStudioScreen(
     var resolution by remember(settings.defaultResolution) { mutableStateOf(settings.defaultResolution) }
     var fps by remember(project?.fps, settings.defaultFps) { mutableIntStateOf(project?.fps ?: settings.defaultFps) }
     var aspectRatio by remember(project?.aspectRatio) { mutableStateOf(project?.aspectRatio ?: ExportAspectRatio.LANDSCAPE_16_9) }
-    var includeDialogue by remember { mutableStateOf(true) }
     var includeSfx by remember { mutableStateOf(true) }
     var includeMusic by remember { mutableStateOf(true) }
     var exportFullMovie by remember(project?.scenes?.size) { mutableStateOf(true) }
@@ -83,7 +82,7 @@ fun ExportStudioScreen(
         resolution = resolution,
         fps = fps,
         aspectRatio = aspectRatio,
-        includeDialogue = includeDialogue,
+        includeDialogue = false,
         includeSfx = includeSfx,
         includeMusic = includeMusic,
         exportFullMovie = exportFullMovie
@@ -151,7 +150,6 @@ fun ExportStudioScreen(
                     }
 
                     Text("অডিও ট্র্যাক মিক্স", style = MaterialTheme.typography.titleSmall)
-                    ToggleRow("সংলাপ ও ভয়েস যোগ করুন", includeDialogue) { includeDialogue = it }
                     ToggleRow("সাউন্ড এফেক্ট যোগ করুন", includeSfx) { includeSfx = it }
                     ToggleRow("ব্যাকগ্রাউন্ড মিউজিক যোগ করুন", includeMusic) { includeMusic = it }
                 }

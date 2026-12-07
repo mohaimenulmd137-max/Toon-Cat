@@ -1,7 +1,5 @@
 package com.example.ui.screens
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,10 +29,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -46,7 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -54,7 +48,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,10 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import com.example.domain.model.AudioClip
 import com.example.domain.model.AudioTrackType
 import com.example.domain.model.CameraAnglePreset
@@ -76,9 +66,6 @@ import com.example.domain.model.CameraNode
 import com.example.domain.model.SoundAsset
 import com.example.domain.model.SoundCategory
 import com.example.domain.model.StudioScene
-import com.example.domain.model.VoiceCharacterType
-import com.example.domain.model.VoiceEffectFilter
-import com.example.domain.model.VoiceEmotion
 import com.example.engine.SoundLibraryCatalog
 import com.example.ui.theme.StudioAmber
 import com.example.ui.theme.StudioCoral
@@ -180,13 +167,13 @@ fun CameraStudioPanel(
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("ক্যামেরার অবস্থান ও লেন্স (${activeCam.name})", style = MaterialTheme.typography.titleSmall, color = StudioCyan)
-                        LabeledSlider("জুম (দূরত্ব)", activeCam.zoom, 0.55f..2.6f, { "%.2fx".format(it) }) { z ->
+                        LabeledSlider("জুম (সীমাবদ্ধ)", activeCam.zoom.coerceIn(1.0f, 2.6f), 1.0f..2.6f, { "%.2fx".format(it) }) { z ->
                             onUpdateCamera(activeCam.id) { it.copy(zoom = z) }
                         }
-                        LabeledSlider("ডানে / বামে প্যান", activeCam.panX, -0.55f..0.55f) { px ->
+                        LabeledSlider("ডানে / বামে প্যান", activeCam.panX, -0.45f..0.45f) { px ->
                             onUpdateCamera(activeCam.id) { it.copy(panX = px, followCharacterId = null) }
                         }
-                        LabeledSlider("উপরে / নিচে প্যান", activeCam.panY, -0.55f..0.55f) { py ->
+                        LabeledSlider("উপরে / নিচে প্যান", activeCam.panY, -0.45f..0.45f) { py ->
                             onUpdateCamera(activeCam.id) { it.copy(panY = py, followCharacterId = null) }
                         }
                         LabeledSlider("ক্যামেরা কাত / ঘূর্ণন", activeCam.rotationDeg, -35f..35f, { "${it.toInt()}°" }) { r ->
@@ -258,43 +245,21 @@ fun CameraStudioPanel(
 fun AudioStudioPanel(
     scene: StudioScene,
     selectedAudioClipId: String?,
-    selectedCharInstanceId: String?,
-    isRecordingVoice: Boolean,
     onSelectAudioClip: (String?) -> Unit,
     onPreviewAsset: (SoundAsset) -> Unit,
     onAddAsset: (SoundAsset) -> Unit,
-    onStartRecording: () -> Unit,
-    onStopRecording: () -> Unit,
-    onSuggestVoiceEmotion: (String?) -> VoiceEmotion,
-    onPreviewVoice: (String, VoiceCharacterType, VoiceEmotion, Float, Float) -> Unit,
-    onGenerateDialogue: (String, Float, Float, VoiceCharacterType, VoiceEmotion, Boolean, Boolean) -> Unit,
     onImportAudioUri: (Uri, AudioTrackType) -> Unit,
     onPreviewClip: (AudioClip) -> Unit,
     onUpdateClip: (String, (AudioClip) -> AudioClip) -> Unit,
     onSplitClip: (String) -> Unit,
     onDuplicateClip: (String) -> Unit,
     onDeleteClip: (String) -> Unit,
-    bengaliTtsAvailable: Boolean = true,
-    onApplyVoiceEffect: (String, VoiceEffectFilter, Float, Float) -> Unit = { _, _, _, _ -> },
     initialSubTab: Int = 0
 ) {
-    val context = LocalContext.current
-    var subTab by remember(initialSubTab) { mutableIntStateOf(initialSubTab) }
-    val subTabs = listOf("সাউন্ড লাইব্রেরি", "ভয়েস ও ইমোশন স্টুডিও", "ক্লিপ মিক্সার ও ওয়েভফর্ম")
+    var subTab by remember(initialSubTab) { mutableIntStateOf(initialSubTab.coerceIn(0, 1)) }
+    val subTabs = listOf("সাউন্ড ইফেক্ট ও মিউজিক", "ক্লিপ মিক্সার ও ওয়েভফর্ম")
 
-    var hasMicPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-    val micPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasMicPermission = granted
-        if (granted) onStartRecording()
-    }
-
-    var pendingImportTrack by remember { mutableStateOf(AudioTrackType.VOICE) }
+    var pendingImportTrack by remember { mutableStateOf(AudioTrackType.MUSIC) }
     val audioPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -314,11 +279,38 @@ fun AudioStudioPanel(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             when (subTab) {
-                0 -> { // Sound Library (6 categories, 58 sounds)
+                0 -> { // Built-in SFX & Background Music + BGM/SFX file import (no voice recording/TTS)
                     item {
+                        val sfxCategories = remember {
+                            SoundCategory.entries.filter { it != SoundCategory.CHARACTER_SOUNDS }
+                        }
                         var selectedCat by remember { mutableStateOf(SoundCategory.FOOTSTEPS) }
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            EnumChipRow(SoundCategory.entries, selectedCat, { it.label }) { selectedCat = it }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        pendingImportTrack = AudioTrackType.SFX
+                                        audioPickerLauncher.launch(arrayOf("audio/*"))
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Default.AudioFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("SFX ইম্পোর্ট")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        pendingImportTrack = AudioTrackType.MUSIC
+                                        audioPickerLauncher.launch(arrayOf("audio/*"))
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Default.AudioFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("মিউজিক ইম্পোর্ট")
+                                }
+                            }
+                            EnumChipRow(sfxCategories, selectedCat, { it.label }) { selectedCat = it }
                             val list = SoundLibraryCatalog.allAssets.filter { it.category == selectedCat }
                             list.forEach { asset ->
                                 Surface(
@@ -357,214 +349,12 @@ fun AudioStudioPanel(
                         }
                     }
                 }
-                1 -> { // Voice & Emotion Studio
-                    item {
-                        var dialogueText by remember { mutableStateOf("আরে বন্ধু, কেমন আছো? চলো একসাথে কাজ শুরু করি!") }
-                        var voiceChar by remember { mutableStateOf(VoiceCharacterType.MALE_ADULT) }
-                        var voiceEmotion by remember(selectedCharInstanceId) {
-                            mutableStateOf(onSuggestVoiceEmotion(selectedCharInstanceId))
-                        }
-                        var syncExpr by remember { mutableStateOf(true) }
-                        var syncMotion by remember { mutableStateOf(false) }
-                        var pitch by remember { mutableFloatStateOf(1.0f) }
-                        var speed by remember { mutableFloatStateOf(1.0f) }
-                        val targetCharName = scene.characters.find { it.id == selectedCharInstanceId }?.name ?: "নির্বাচিত চরিত্র"
-
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("মাইক্রোফোন ভয়েস রেকর্ডার ($targetCharName)", style = MaterialTheme.typography.titleSmall)
-                                    Button(
-                                        onClick = {
-                                            if (isRecordingVoice) {
-                                                onStopRecording()
-                                            } else if (hasMicPermission) {
-                                                onStartRecording()
-                                            } else {
-                                                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                            }
-                                        },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (isRecordingVoice) StudioCoral else StudioCyan,
-                                            contentColor = if (isRecordingVoice) Color.White else StudioObsidian
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("record_voice_button")
-                                    ) {
-                                        Icon(if (isRecordingVoice) Icons.Default.Stop else Icons.Default.Mic, contentDescription = null)
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(if (isRecordingVoice) "রেকর্ডিং থামান ও সেভ করুন" else "মাইক্রোফোনে ভয়েস রেকর্ড করুন")
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                pendingImportTrack = AudioTrackType.VOICE
-                                                audioPickerLauncher.launch(arrayOf("audio/*"))
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Icon(Icons.Default.AudioFile, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("ভয়েস ইম্পোর্ট")
-                                        }
-                                        OutlinedButton(
-                                            onClick = {
-                                                pendingImportTrack = AudioTrackType.MUSIC
-                                                audioPickerLauncher.launch(arrayOf("audio/*"))
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Icon(Icons.Default.AudioFile, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("মিউজিক ইম্পোর্ট")
-                                        }
-                                    }
-
-                                    // Free Offline Voice Changer / Voice Editing on recorded or imported voice clips
-                                    val editableVoiceClip = scene.audioClips.find {
-                                        it.id == selectedAudioClipId && (it.trackType == AudioTrackType.VOICE || it.trackType == AudioTrackType.DIALOGUE)
-                                    } ?: scene.audioClips.lastOrNull {
-                                        (it.trackType == AudioTrackType.VOICE || it.trackType == AudioTrackType.DIALOGUE) &&
-                                            (it.characterInstanceId == selectedCharInstanceId || selectedCharInstanceId == null)
-                                    } ?: scene.audioClips.lastOrNull {
-                                        it.trackType == AudioTrackType.VOICE || it.trackType == AudioTrackType.DIALOGUE
-                                    }
-
-                                    if (editableVoiceClip != null && editableVoiceClip.filePath != null) {
-                                        var selectedEffect by remember(editableVoiceClip.id) {
-                                            mutableStateOf(editableVoiceClip.voiceEffect)
-                                        }
-                                        var dspPitch by remember(editableVoiceClip.id) {
-                                            mutableFloatStateOf(1.0f)
-                                        }
-                                        var dspSpeed by remember(editableVoiceClip.id) {
-                                            mutableFloatStateOf(1.0f)
-                                        }
-                                        Spacer(Modifier.height(4.dp))
-                                        Text(
-                                            "ফ্রি ভয়েস এডিটিং ও চেঞ্জার (${editableVoiceClip.title})",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = StudioAmber
-                                        )
-                                        EnumChipRow(VoiceEffectFilter.entries, selectedEffect, { it.label }) {
-                                            selectedEffect = it
-                                        }
-                                        LabeledSlider("অতিরিক্ত পিচ সমন্বয়", dspPitch, 0.75f..1.45f) { dspPitch = it }
-                                        LabeledSlider("কথার গতি সমন্বয়", dspSpeed, 0.75f..1.35f) { dspSpeed = it }
-                                        Button(
-                                            onClick = {
-                                                onApplyVoiceEffect(editableVoiceClip.id, selectedEffect, dspPitch, dspSpeed)
-                                            },
-                                            colors = ButtonDefaults.buttonColors(containerColor = StudioAmber, contentColor = StudioObsidian),
-                                            modifier = Modifier.fillMaxWidth().testTag("apply_voice_effect_btn")
-                                        ) {
-                                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("ভয়েস এফেক্ট প্রয়োগ ও শুনুন (${selectedEffect.label})")
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (!bengaliTtsAvailable) {
-                                Card(
-                                    colors = CardDefaults.cardColors(containerColor = StudioAmber.copy(alpha = 0.14f))
-                                ) {
-                                    Text(
-                                        text = "নোট: আপনার ডিভাইসে বাংলা অফলাইন TTS ভয়েস ইঞ্জিন সক্রিয় নেই। প্রাকৃতিক বাংলা সংলাপের জন্য উপরের 'মাইক্রোফোনে ভয়েস রেকর্ড করুন' + 'ফ্রি ভয়েস এডিটিং ও চেঞ্জার' (পুরুষ/নারী/শিশু/বৃদ্ধ) ব্যবহার করুন—এতে কণ্ঠ রোবোটিক হবে না!",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = StudioAmber,
-                                        modifier = Modifier.padding(10.dp)
-                                    )
-                                }
-                            }
-
-                            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text("মোশন ও ইমোশন-সিঙ্ক ভয়েস জেনারেটর", style = MaterialTheme.typography.titleSmall, color = StudioMint)
-                                        OutlinedButton(
-                                            onClick = { voiceEmotion = onSuggestVoiceEmotion(selectedCharInstanceId) },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                        ) {
-                                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("মোশন থেকে অটো", style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    }
-
-                                    Text("কণ্ঠের ক্যারেক্টার (নারী / পুরুষ / শিশু / বৃদ্ধ)", style = MaterialTheme.typography.labelMedium)
-                                    EnumChipRow(VoiceCharacterType.entries, voiceChar, { it.label }) { voiceChar = it }
-
-                                    Text("কথা বলার ইমোশন / আবেগ", style = MaterialTheme.typography.labelMedium)
-                                    EnumChipRow(VoiceEmotion.entries, voiceEmotion, { it.label }) { voiceEmotion = it }
-
-                                    OutlinedTextField(
-                                        value = dialogueText,
-                                        onValueChange = { dialogueText = it },
-                                        label = { Text("সংলাপ লিখুন") },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    LabeledSlider("ভয়েস পিচ", pitch, 0.7f..1.5f) { pitch = it }
-                                    LabeledSlider("কথার গতি", speed, 0.7f..1.5f) { speed = it }
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text("মুখের ভাব (এক্সপ্রেশন) সিঙ্ক", style = MaterialTheme.typography.bodySmall)
-                                        Switch(checked = syncExpr, onCheckedChange = { syncExpr = it })
-                                    }
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text("ইমোশন অনুযায়ী বডি মোশন যোগ", style = MaterialTheme.typography.bodySmall)
-                                        Switch(checked = syncMotion, onCheckedChange = { syncMotion = it })
-                                    }
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        OutlinedButton(
-                                            onClick = { onPreviewVoice(dialogueText, voiceChar, voiceEmotion, pitch, speed) },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("শুনুন (প্রিভিউ)", maxLines = 1)
-                                        }
-                                        Button(
-                                            onClick = {
-                                                onGenerateDialogue(dialogueText, pitch, speed, voiceChar, voiceEmotion, syncExpr, syncMotion)
-                                            },
-                                            colors = ButtonDefaults.buttonColors(containerColor = StudioMint, contentColor = StudioObsidian),
-                                            modifier = Modifier.weight(1.3f)
-                                        ) {
-                                            Icon(Icons.Default.RecordVoiceOver, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("$targetCharName-এর ভয়েস তৈরি", maxLines = 1)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                2 -> { // Audio Clip Mixer & Waveform
+                else -> { // Audio Clip Mixer & Waveform (SFX & Music only)
                     item {
                         val activeClip = scene.audioClips.find { it.id == selectedAudioClipId } ?: scene.audioClips.firstOrNull()
                         if (scene.audioClips.isEmpty()) {
                             Text(
-                                "টাইমলাইনে এখনো কোনো অডিও ক্লিপ নেই। সাউন্ড লাইব্রেরি বা ভয়েস স্টুডিও থেকে যোগ করুন!",
+                                "টাইমলাইনে এখনো কোনো সাউন্ড বা মিউজিক ক্লিপ নেই। প্রথম ট্যাব থেকে যোগ করুন!",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -637,17 +427,6 @@ fun AudioStudioPanel(
                                                     checked = activeClip.loop,
                                                     onCheckedChange = { l -> onUpdateClip(activeClip.id) { it.copy(loop = l) } }
                                                 )
-                                            }
-                                            if ((activeClip.trackType == AudioTrackType.VOICE || activeClip.trackType == AudioTrackType.DIALOGUE) && activeClip.filePath != null) {
-                                                var mixEffect by remember(activeClip.id) { mutableStateOf(activeClip.voiceEffect) }
-                                                Text("ফ্রি ভয়েস এফেক্ট পরিবর্তন", style = MaterialTheme.typography.labelMedium, color = StudioAmber)
-                                                EnumChipRow(VoiceEffectFilter.entries, mixEffect, { it.label }) { mixEffect = it }
-                                                FilledTonalButton(
-                                                    onClick = { onApplyVoiceEffect(activeClip.id, mixEffect, 1.0f, 1.0f) },
-                                                    modifier = Modifier.fillMaxWidth()
-                                                ) {
-                                                    Text("ভয়েস এফেক্ট প্রয়োগ ও শুনুন")
-                                                }
                                             }
                                         }
                                     }

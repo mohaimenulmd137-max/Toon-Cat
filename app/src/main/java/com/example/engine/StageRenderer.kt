@@ -145,7 +145,7 @@ object StageRenderer {
     ) {
         if (scene.background == SceneBackground.CUSTOM_IMAGE && customBitmap != null) {
             val srcRect = android.graphics.Rect(0, 0, customBitmap.width, customBitmap.height)
-            val dstRect = RectF(-w * 0.15f, -h * 0.15f, w * 1.15f, h * 1.15f)
+            val dstRect = RectF(0f, 0f, w, h)
             canvas.drawBitmap(customBitmap, srcRect, dstRect, fill)
             return
         }
@@ -388,8 +388,59 @@ object StageRenderer {
                     }
                 }
             }
+            SceneBackground.CONSTRUCTION_SITE -> {
+                // নির্মাণাধীন ভবন, কংক্রিট পিলার, ইট ও বাঁশের মাচা
+                fill.color = 0xFF64748B.toInt()
+                canvas.drawRect(w * 0.14f, horizonY - h * 0.44f, w * 0.86f, horizonY, fill)
+                fill.color = 0xFF94A3B8.toInt()
+                canvas.drawRect(w * 0.12f, horizonY - h * 0.46f, w * 0.88f, horizonY - h * 0.41f, fill)
+                canvas.drawRect(w * 0.12f, horizonY - h * 0.24f, w * 0.88f, horizonY - h * 0.20f, fill)
+                // Vertical concrete pillars + steel rods
+                fill.color = 0xFF475569.toInt()
+                for (px in floatArrayOf(0.18f, 0.39f, 0.60f, 0.80f)) {
+                    canvas.drawRect(w * px, horizonY - h * 0.50f, w * (px + 0.03f), horizonY, fill)
+                }
+                // Bamboo scaffolding lines
+                stroke.color = 0xFF92400E.toInt()
+                stroke.strokeWidth = 4f
+                canvas.drawLine(w * 0.10f, horizonY - h * 0.12f, w * 0.90f, horizonY - h * 0.12f, stroke)
+                canvas.drawLine(w * 0.10f, horizonY - h * 0.34f, w * 0.90f, horizonY - h * 0.34f, stroke)
+                canvas.drawLine(w * 0.28f, horizonY, w * 0.28f, horizonY - h * 0.42f, stroke)
+                canvas.drawLine(w * 0.72f, horizonY, w * 0.72f, horizonY - h * 0.42f, stroke)
+            }
+            SceneBackground.MARKET -> {
+                // ব্যস্ত বাংলা বাজারের ছাউনি ও স্টল
+                val stalls = listOf(
+                    Triple(0.08f, 0.34f, 0xFFDC2626.toInt()),
+                    Triple(0.37f, 0.63f, 0xFF059669.toInt()),
+                    Triple(0.66f, 0.92f, 0xFFD97706.toInt())
+                )
+                for ((x1, x2, col) in stalls) {
+                    fill.color = 0xFF78350F.toInt()
+                    canvas.drawRect(w * x1, horizonY - h * 0.22f, w * x2, horizonY, fill)
+                    fill.color = col
+                    canvas.drawRect(w * (x1 - 0.02f), horizonY - h * 0.27f, w * (x2 + 0.02f), horizonY - h * 0.20f, fill)
+                }
+            }
+            SceneBackground.TRAIN_STATION -> {
+                // রেল স্টেশনের প্ল্যাটফর্ম শেড ও লাইন
+                fill.color = 0xFF334155.toInt()
+                canvas.drawRect(w * 0.06f, horizonY - h * 0.32f, w * 0.94f, horizonY - h * 0.27f, fill)
+                fill.color = 0xFF1E293B.toInt()
+                canvas.drawRect(w * 0.18f, horizonY - h * 0.27f, w * 0.22f, horizonY, fill)
+                canvas.drawRect(w * 0.78f, horizonY - h * 0.27f, w * 0.82f, horizonY, fill)
+                // Railway tracks on foreground ground
+                stroke.color = 0xFF1E293B.toInt()
+                stroke.strokeWidth = 3.5f
+                canvas.drawLine(-w * 0.2f, horizonY + h * 0.16f, w * 1.2f, horizonY + h * 0.16f, stroke)
+                canvas.drawLine(-w * 0.2f, horizonY + h * 0.22f, w * 1.2f, horizonY + h * 0.22f, stroke)
+                for (tx in 0..14) {
+                    val xPos = w * (tx * 0.08f - 0.05f)
+                    canvas.drawLine(xPos, horizonY + h * 0.15f, xPos - w * 0.02f, horizonY + h * 0.23f, stroke)
+                }
+            }
             else -> {
-                // Transit / Market / Custom atmospheric archways
+                // Transit / Custom atmospheric archways
                 fill.color = Color.argb(40, 255, 255, 255)
                 canvas.drawCircle(w * 0.5f, h * 0.22f, h * 0.18f, fill)
             }
@@ -403,12 +454,22 @@ object StageRenderer {
     }
 
     private fun drawCartoonTree(canvas: Canvas, x: Float, groundY: Float, h: Float, fill: Paint, stroke: Paint) {
+        val ink = 0xFF0E1726.toInt()
+        stroke.color = ink
+        stroke.strokeWidth = 2.4f
         fill.color = 0xFF6B4226.toInt()
         canvas.drawRect(x - h * 0.07f, groundY - h * 0.45f, x + h * 0.07f, groundY, fill)
-        fill.color = 0xFF2E8B57.toInt()
+        canvas.drawRect(x - h * 0.07f, groundY - h * 0.45f, x + h * 0.07f, groundY, stroke)
+        // Shadow canopy
+        fill.color = 0xFF1F6E43.toInt()
         canvas.drawCircle(x, groundY - h * 0.58f, h * 0.28f, fill)
         canvas.drawCircle(x - h * 0.16f, groundY - h * 0.48f, h * 0.21f, fill)
         canvas.drawCircle(x + h * 0.16f, groundY - h * 0.48f, h * 0.21f, fill)
+        // Cel highlight top canopy
+        fill.color = 0xFF34A867.toInt()
+        canvas.drawCircle(x - h * 0.05f, groundY - h * 0.62f, h * 0.21f, fill)
+        canvas.drawCircle(x - h * 0.18f, groundY - h * 0.52f, h * 0.14f, fill)
+        canvas.drawCircle(x, groundY - h * 0.58f, h * 0.28f, stroke)
     }
 
     private fun drawPineTree(canvas: Canvas, x: Float, groundY: Float, h: Float, fill: Paint) {
@@ -519,15 +580,16 @@ object StageRenderer {
             fillPaint
         )
 
-        val outlineColor = 0xFF141824.toInt()
+        val outlineColor = 0xFF0A0F1A.toInt()
+        val inkW = (baseHeightPx * 0.011f).coerceIn(2.2f, 4.0f)
         val skinColor = character.face.skinToneHex.toInt()
         val topColor = character.clothing.topColorHex.toInt()
         val bottomColor = character.clothing.bottomColorHex.toInt()
         val shoeColor = character.clothing.shoesColorHex.toInt()
         val dir = if (evalChar.facingRight) 1f else -1f
         val effectiveTorsoW = when {
-            isSide -> rig.torsoWidth * 0.78f
-            isFront || isBack -> rig.torsoWidth * 1.04f
+            isSide -> rig.torsoWidth * 0.80f
+            isFront || isBack -> rig.torsoWidth * 1.06f
             else -> rig.torsoWidth
         }
 
@@ -535,34 +597,62 @@ object StageRenderer {
 
         // Hero cape behind torso when viewed from Front / Side / 3-4
         if (character.clothing.accessory == BodyAccessory.CAPE && !isBack) {
-            fillPaint.color = character.clothing.accessoryColorHex.toInt()
+            val capeBase = character.clothing.accessoryColorHex.toInt()
+            val capeDark = blendColor(capeBase, Color.BLACK, 0.30f)
             val cape = Path().apply {
-                moveTo(j(RigJoint.SHOULDER_L).x, j(RigJoint.SHOULDER_L).y)
-                lineTo(j(RigJoint.SHOULDER_R).x, j(RigJoint.SHOULDER_R).y)
-                lineTo(j(RigJoint.HIP).x - dir * effectiveTorsoW * 1.25f, j(RigJoint.HIP).y + rig.upperLegLen * 0.9f)
-                lineTo(j(RigJoint.HIP).x - dir * effectiveTorsoW * 0.35f, j(RigJoint.HIP).y + rig.upperLegLen * 0.95f)
+                moveTo(j(RigJoint.SHOULDER_L).x, j(RigJoint.SHOULDER_L).y - 4f)
+                lineTo(j(RigJoint.SHOULDER_R).x, j(RigJoint.SHOULDER_R).y - 4f)
+                quadTo(
+                    j(RigJoint.HIP).x - dir * effectiveTorsoW * 0.9f,
+                    j(RigJoint.HIP).y + rig.upperLegLen * 0.35f,
+                    j(RigJoint.HIP).x - dir * effectiveTorsoW * 1.48f,
+                    j(RigJoint.HIP).y + rig.upperLegLen * 1.08f
+                )
+                quadTo(
+                    j(RigJoint.HIP).x - dir * effectiveTorsoW * 0.82f,
+                    j(RigJoint.HIP).y + rig.upperLegLen * 1.18f,
+                    j(RigJoint.HIP).x - dir * effectiveTorsoW * 0.28f,
+                    j(RigJoint.HIP).y + rig.upperLegLen * 1.02f
+                )
                 close()
             }
+            fillPaint.color = capeBase
             canvas.drawPath(cape, fillPaint)
+            // Inner fold shadow
+            fillPaint.color = capeDark
+            val capeFold = Path().apply {
+                moveTo(j(RigJoint.CHEST).x, j(RigJoint.CHEST).y)
+                lineTo(j(RigJoint.HIP).x - dir * effectiveTorsoW * 0.65f, j(RigJoint.HIP).y + rig.upperLegLen * 1.08f)
+                lineTo(j(RigJoint.HIP).x - dir * effectiveTorsoW * 0.28f, j(RigJoint.HIP).y + rig.upperLegLen * 1.02f)
+                close()
+            }
+            canvas.drawPath(capeFold, fillPaint)
+            strokePaint.color = outlineColor
+            strokePaint.strokeWidth = inkW
+            canvas.drawPath(cape, strokePaint)
         }
 
-        // Back arm (Left when facing right)
-        drawLimb(canvas, j(RigJoint.SHOULDER_L), j(RigJoint.UPPER_ARM_L), rig.armThickness, topColor, outlineColor, strokePaint)
-        drawLimb(canvas, j(RigJoint.UPPER_ARM_L), j(RigJoint.HAND_L), rig.armThickness * 0.88f, if (character.clothing.topStyle == TopClothingStyle.TSHIRT) skinColor else topColor, outlineColor, strokePaint)
-        drawHandWithFingers(canvas, j(RigJoint.HAND_L), j(RigJoint.FINGERS_L), rig.armThickness * 0.68f, skinColor, outlineColor, fillPaint, strokePaint)
+        // Back arm (Left when facing right) — shaded slightly darker for cartoon depth
+        val backTopShade = blendColor(topColor, Color.BLACK, 0.14f)
+        val backSkinShade = blendColor(skinColor, Color.BLACK, 0.12f)
+        drawLimb(canvas, j(RigJoint.SHOULDER_L), j(RigJoint.UPPER_ARM_L), rig.armThickness * 1.02f, rig.armThickness * 0.86f, backTopShade, outlineColor, inkW, fillPaint, strokePaint)
+        val lowerArmColorL = if (character.clothing.topStyle == TopClothingStyle.TSHIRT) backSkinShade else backTopShade
+        drawLimb(canvas, j(RigJoint.UPPER_ARM_L), j(RigJoint.HAND_L), rig.armThickness * 0.86f, rig.armThickness * 0.72f, lowerArmColorL, outlineColor, inkW, fillPaint, strokePaint)
+        drawHandWithFingers(canvas, j(RigJoint.HAND_L), j(RigJoint.FINGERS_L), rig.armThickness * 0.66f, backSkinShade, outlineColor, inkW, fillPaint, strokePaint)
 
         // Back leg (Left)
         val legPantsColor = if (character.clothing.bottomStyle == BottomClothingStyle.NONE) skinColor else bottomColor
-        drawLimb(canvas, j(RigJoint.UPPER_LEG_L), j(RigJoint.KNEE_L), rig.legThickness, legPantsColor, outlineColor, strokePaint)
-        val lowerLegColorL = if (character.clothing.bottomStyle == BottomClothingStyle.SHORTS || character.clothing.bottomStyle == BottomClothingStyle.SKIRT) skinColor else legPantsColor
-        drawLimb(canvas, j(RigJoint.KNEE_L), j(RigJoint.LOWER_LEG_L), rig.legThickness * 0.9f, lowerLegColorL, outlineColor, strokePaint)
-        drawShoe(canvas, j(RigJoint.LOWER_LEG_L), j(RigJoint.FOOT_L), rig.legThickness, shoeColor, character.clothing.shoesStyle, outlineColor, fillPaint, strokePaint, evalChar.viewAngle)
+        val backLegShade = blendColor(legPantsColor, Color.BLACK, 0.14f)
+        drawLimb(canvas, j(RigJoint.UPPER_LEG_L), j(RigJoint.KNEE_L), rig.legThickness * 1.08f, rig.legThickness * 0.90f, backLegShade, outlineColor, inkW, fillPaint, strokePaint)
+        val lowerLegColorL = if (character.clothing.bottomStyle == BottomClothingStyle.SHORTS || character.clothing.bottomStyle == BottomClothingStyle.SKIRT) backSkinShade else backLegShade
+        drawLimb(canvas, j(RigJoint.KNEE_L), j(RigJoint.LOWER_LEG_L), rig.legThickness * 0.90f, rig.legThickness * 0.74f, lowerLegColorL, outlineColor, inkW, fillPaint, strokePaint)
+        drawShoe(canvas, j(RigJoint.LOWER_LEG_L), j(RigJoint.FOOT_L), rig.legThickness, blendColor(shoeColor, Color.BLACK, 0.12f), character.clothing.shoesStyle, outlineColor, inkW, fillPaint, strokePaint, evalChar.viewAngle, dir)
 
         // Front leg (Right)
-        drawLimb(canvas, j(RigJoint.UPPER_LEG_R), j(RigJoint.KNEE_R), rig.legThickness, legPantsColor, outlineColor, strokePaint)
+        drawLimb(canvas, j(RigJoint.UPPER_LEG_R), j(RigJoint.KNEE_R), rig.legThickness * 1.08f, rig.legThickness * 0.90f, legPantsColor, outlineColor, inkW, fillPaint, strokePaint)
         val lowerLegColorR = if (character.clothing.bottomStyle == BottomClothingStyle.SHORTS || character.clothing.bottomStyle == BottomClothingStyle.SKIRT) skinColor else legPantsColor
-        drawLimb(canvas, j(RigJoint.KNEE_R), j(RigJoint.LOWER_LEG_R), rig.legThickness * 0.9f, lowerLegColorR, outlineColor, strokePaint)
-        drawShoe(canvas, j(RigJoint.LOWER_LEG_R), j(RigJoint.FOOT_R), rig.legThickness, shoeColor, character.clothing.shoesStyle, outlineColor, fillPaint, strokePaint, evalChar.viewAngle)
+        drawLimb(canvas, j(RigJoint.KNEE_R), j(RigJoint.LOWER_LEG_R), rig.legThickness * 0.90f, rig.legThickness * 0.74f, lowerLegColorR, outlineColor, inkW, fillPaint, strokePaint)
+        drawShoe(canvas, j(RigJoint.LOWER_LEG_R), j(RigJoint.FOOT_R), rig.legThickness, shoeColor, character.clothing.shoesStyle, outlineColor, inkW, fillPaint, strokePaint, evalChar.viewAngle, dir)
 
         // Skirt / Lungi / Saree / Dress bottom flare if selected
         val isLungiOrSaree = character.clothing.bottomStyle == BottomClothingStyle.LUNGI ||
@@ -591,25 +681,26 @@ object StageRenderer {
                 canvas.drawLine(hip.x - rig.hipHalfWidth * 0.9f, hip.y + rig.upperLegLen * 0.65f, hip.x + rig.hipHalfWidth * 0.9f, hip.y + rig.upperLegLen * 0.65f, strokePaint)
             }
             strokePaint.color = outlineColor
-            strokePaint.strokeWidth = 2.6f
+            strokePaint.strokeWidth = inkW
             canvas.drawPath(wrapPath, strokePaint)
         }
 
-        // Torso & Clothing
-        drawTorso(canvas, j(RigJoint.HIP), j(RigJoint.CHEST), effectiveTorsoW, character.clothing.topStyle, topColor, bottomColor, outlineColor, fillPaint, strokePaint, isBack)
+        // Torso & Clothing (sculpted cel-shaded)
+        drawTorso(canvas, j(RigJoint.HIP), j(RigJoint.CHEST), effectiveTorsoW, character, topColor, bottomColor, outlineColor, inkW, fillPaint, strokePaint, dir, isBack)
 
         // Scarf accessory
         if (character.clothing.accessory == BodyAccessory.SCARF) {
             fillPaint.color = character.clothing.accessoryColorHex.toInt()
             val neck = j(RigJoint.NECK)
-            canvas.drawRoundRect(
-                RectF(neck.x - effectiveTorsoW * 0.42f, neck.y - 6f, neck.x + effectiveTorsoW * 0.42f, neck.y + rig.headRadius * 0.25f),
-                10f, 10f, fillPaint
-            )
+            val scarfRect = RectF(neck.x - effectiveTorsoW * 0.42f, neck.y - 6f, neck.x + effectiveTorsoW * 0.42f, neck.y + rig.headRadius * 0.25f)
+            canvas.drawRoundRect(scarfRect, 10f, 10f, fillPaint)
+            strokePaint.color = outlineColor
+            strokePaint.strokeWidth = inkW * 0.85f
+            canvas.drawRoundRect(scarfRect, 10f, 10f, strokePaint)
         }
 
-        // Neck
-        drawLimb(canvas, j(RigJoint.CHEST), j(RigJoint.NECK), rig.armThickness * 0.95f, skinColor, outlineColor, strokePaint)
+        // Neck with subtle chin shadow
+        drawLimb(canvas, j(RigJoint.CHEST), j(RigJoint.NECK), rig.armThickness * 0.92f, rig.armThickness * 0.82f, blendColor(skinColor, Color.BLACK, 0.14f), outlineColor, inkW * 0.9f, fillPaint, strokePaint)
 
         // Head + Hair + Face (respects Front / 3-4 / Side / Back)
         drawHeadAndFace(
@@ -621,14 +712,16 @@ object StageRenderer {
             character = character,
             evalChar = evalChar,
             outlineColor = outlineColor,
+            inkW = inkW,
             fillPaint = fillPaint,
             strokePaint = strokePaint
         )
 
         // Front arm (Right)
-        drawLimb(canvas, j(RigJoint.SHOULDER_R), j(RigJoint.UPPER_ARM_R), rig.armThickness, topColor, outlineColor, strokePaint)
-        drawLimb(canvas, j(RigJoint.UPPER_ARM_R), j(RigJoint.HAND_R), rig.armThickness * 0.88f, if (character.clothing.topStyle == TopClothingStyle.TSHIRT) skinColor else topColor, outlineColor, strokePaint)
-        drawHandWithFingers(canvas, j(RigJoint.HAND_R), j(RigJoint.FINGERS_R), rig.armThickness * 0.68f, skinColor, outlineColor, fillPaint, strokePaint)
+        drawLimb(canvas, j(RigJoint.SHOULDER_R), j(RigJoint.UPPER_ARM_R), rig.armThickness * 1.02f, rig.armThickness * 0.86f, topColor, outlineColor, inkW, fillPaint, strokePaint)
+        val lowerArmColorR = if (character.clothing.topStyle == TopClothingStyle.TSHIRT) skinColor else topColor
+        drawLimb(canvas, j(RigJoint.UPPER_ARM_R), j(RigJoint.HAND_R), rig.armThickness * 0.86f, rig.armThickness * 0.72f, lowerArmColorR, outlineColor, inkW, fillPaint, strokePaint)
+        drawHandWithFingers(canvas, j(RigJoint.HAND_R), j(RigJoint.FINGERS_R), rig.armThickness * 0.68f, skinColor, outlineColor, inkW, fillPaint, strokePaint)
 
         // Back-view Backpack / Hero Cape over back of torso
         if (isBack && character.clothing.accessory == BodyAccessory.CAPE) {
@@ -642,7 +735,7 @@ object StageRenderer {
             }
             canvas.drawPath(cape, fillPaint)
             strokePaint.color = outlineColor
-            strokePaint.strokeWidth = 2.6f
+            strokePaint.strokeWidth = inkW
             canvas.drawPath(cape, strokePaint)
         } else if (isBack && character.clothing.accessory == BodyAccessory.BACKPACK) {
             fillPaint.color = character.clothing.accessoryColorHex.toInt()
@@ -651,7 +744,7 @@ object StageRenderer {
             val packRect = RectF(midX - effectiveTorsoW * 0.45f, j(RigJoint.CHEST).y, midX + effectiveTorsoW * 0.45f, midY + effectiveTorsoW * 0.35f)
             canvas.drawRoundRect(packRect, 12f, 12f, fillPaint)
             strokePaint.color = outlineColor
-            strokePaint.strokeWidth = 2.6f
+            strokePaint.strokeWidth = inkW
             canvas.drawRoundRect(packRect, 12f, 12f, strokePaint)
         }
 
@@ -672,7 +765,7 @@ object StageRenderer {
             strokePaint.pathEffect = null
         }
 
-        // Skeletal Rig Overlay (for Bone & Joint Drag-to-Pose Editor)
+        // Skeletal Rig Overlay (for Bone & Joint Drag-to-Pose Editor — Neon Cyan Studio Glow!)
         if (showRig) {
             drawRigOverlay(canvas, rig, selectedJoint, fillPaint, strokePaint)
         }
@@ -684,18 +777,52 @@ object StageRenderer {
         canvas: Canvas,
         a: Offset,
         b: Offset,
-        thickness: Float,
+        startThickness: Float,
+        endThickness: Float,
         fillColor: Int,
         outlineColor: Int,
+        inkW: Float,
+        fill: Paint,
         stroke: Paint
     ) {
-        stroke.color = outlineColor
-        stroke.strokeWidth = thickness + 5f
-        canvas.drawLine(a.x, a.y, b.x, b.y, stroke)
+        val dx = b.x - a.x
+        val dy = b.y - a.y
+        val len = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(1f)
+        val nx = -dy / len
+        val ny = dx / len
+        val rA = startThickness * 0.52f
+        val rB = endThickness * 0.50f
 
-        stroke.color = fillColor
-        stroke.strokeWidth = thickness
-        canvas.drawLine(a.x, a.y, b.x, b.y, stroke)
+        val poly = Path().apply {
+            moveTo(a.x + nx * rA, a.y + ny * rA)
+            lineTo(b.x + nx * rB, b.y + ny * rB)
+            lineTo(b.x - nx * rB, b.y - ny * rB)
+            lineTo(a.x - nx * rA, a.y - ny * rA)
+            close()
+        }
+        // Cel base + joint end caps
+        fill.color = fillColor
+        canvas.drawCircle(a.x, a.y, rA, fill)
+        canvas.drawCircle(b.x, b.y, rB, fill)
+        canvas.drawPath(poly, fill)
+
+        // Inner cel shadow stripe along trailing edge
+        val shadowColor = blendColor(fillColor, Color.BLACK, 0.20f)
+        val shadowPoly = Path().apply {
+            moveTo(a.x, a.y)
+            lineTo(b.x, b.y)
+            lineTo(b.x - nx * rB * 0.92f, b.y - ny * rB * 0.92f)
+            lineTo(a.x - nx * rA * 0.92f, a.y - ny * rA * 0.92f)
+            close()
+        }
+        fill.color = shadowColor
+        canvas.drawPath(shadowPoly, fill)
+
+        // Crisp dark ink border edges + rounded ends
+        stroke.color = outlineColor
+        stroke.strokeWidth = inkW
+        canvas.drawLine(a.x + nx * rA, a.y + ny * rA, b.x + nx * rB, b.y + ny * rB, stroke)
+        canvas.drawLine(a.x - nx * rA, a.y - ny * rA, b.x - nx * rB, b.y - ny * rB, stroke)
     }
 
     private fun drawHandWithFingers(
@@ -705,19 +832,25 @@ object StageRenderer {
         radius: Float,
         skinColor: Int,
         outlineColor: Int,
+        inkW: Float,
         fill: Paint,
         stroke: Paint
     ) {
-        fill.color = skinColor
-        canvas.drawCircle(wrist.x, wrist.y, radius, fill)
+        // Inked fingers silhouette + palm with highlight
         stroke.color = outlineColor
-        stroke.strokeWidth = 2.4f
-        canvas.drawCircle(wrist.x, wrist.y, radius, stroke)
-
-        // Stylized cartoon fingers
-        stroke.color = skinColor
-        stroke.strokeWidth = radius * 0.65f
+        stroke.strokeWidth = radius * 0.72f + inkW * 1.4f
         canvas.drawLine(wrist.x, wrist.y, fingerTip.x, fingerTip.y, stroke)
+        stroke.color = skinColor
+        stroke.strokeWidth = radius * 0.70f
+        canvas.drawLine(wrist.x, wrist.y, fingerTip.x, fingerTip.y, stroke)
+
+        fill.color = skinColor
+        canvas.drawCircle(wrist.x, wrist.y, radius * 1.05f, fill)
+        // Small thumb protrusion
+        canvas.drawCircle(wrist.x + (fingerTip.x - wrist.x) * 0.35f, wrist.y - radius * 0.55f, radius * 0.45f, fill)
+        stroke.color = outlineColor
+        stroke.strokeWidth = inkW * 0.9f
+        canvas.drawCircle(wrist.x, wrist.y, radius * 1.05f, stroke)
     }
 
     private fun drawShoe(
@@ -728,26 +861,52 @@ object StageRenderer {
         shoeColor: Int,
         style: ShoesStyle,
         outlineColor: Int,
+        inkW: Float,
         fill: Paint,
         stroke: Paint,
-        viewAngle: CharacterViewAngle = CharacterViewAngle.THREE_QUARTER
+        viewAngle: CharacterViewAngle = CharacterViewAngle.THREE_QUARTER,
+        dir: Float = 1f
     ) {
         val h = when (style) {
-            ShoesStyle.BOOTS -> legThickness * 1.15f
+            ShoesStyle.BOOTS -> legThickness * 1.35f
             ShoesStyle.SANDALS -> legThickness * 0.55f
-            else -> legThickness * 0.85f
+            else -> legThickness * 0.95f
         }
         val rect = if (viewAngle == CharacterViewAngle.FRONT || viewAngle == CharacterViewAngle.BACK) {
-            RectF(ankle.x - legThickness * 0.68f, ankle.y - h * 0.25f, ankle.x + legThickness * 0.68f, ankle.y + h * 0.75f)
+            RectF(ankle.x - legThickness * 0.72f, ankle.y - h * 0.30f, ankle.x + legThickness * 0.72f, ankle.y + h * 0.78f)
         } else {
-            val minX = minOf(ankle.x, toe.x) - legThickness * 0.45f
-            val maxX = maxOf(ankle.x, toe.x) + legThickness * 0.55f
-            RectF(minX, ankle.y - h * 0.3f, maxX, ankle.y + h * 0.75f)
+            val minX = minOf(ankle.x, toe.x) - legThickness * 0.48f
+            val maxX = maxOf(ankle.x, toe.x) + legThickness * 0.65f
+            RectF(minX, ankle.y - h * 0.34f, maxX, ankle.y + h * 0.78f)
         }
+
+        if (style == ShoesStyle.BOOTS) {
+            // Tall superhero boots with cuff highlight
+            val cuff = RectF(ankle.x - legThickness * 0.56f, ankle.y - h * 1.25f, ankle.x + legThickness * 0.56f, ankle.y + h * 0.15f)
+            fill.color = shoeColor
+            canvas.drawRoundRect(cuff, 8f, 8f, fill)
+            stroke.color = outlineColor
+            stroke.strokeWidth = inkW
+            canvas.drawRoundRect(cuff, 8f, 8f, stroke)
+            fill.color = blendColor(shoeColor, Color.WHITE, 0.25f)
+            canvas.drawRoundRect(RectF(cuff.left + 2f, cuff.top, cuff.right - 2f, cuff.top + h * 0.24f), 6f, 6f, fill)
+        }
+
         fill.color = shoeColor
         canvas.drawRoundRect(rect, h * 0.45f, h * 0.45f, fill)
+
+        // Iconic 2-tone white sole & toe cap on cartoon sneakers (matches hero banner!)
+        if (style == ShoesStyle.SNEAKERS) {
+            fill.color = Color.WHITE
+            val sole = RectF(rect.left + 1f, rect.bottom - h * 0.32f, rect.right - 1f, rect.bottom)
+            canvas.drawRoundRect(sole, h * 0.22f, h * 0.22f, fill)
+            val toeCapX = if (dir >= 0) rect.right - rect.width() * 0.26f else rect.left
+            val toeCapR = if (dir >= 0) rect.right else rect.left + rect.width() * 0.26f
+            canvas.drawRoundRect(RectF(toeCapX, rect.top + h * 0.28f, toeCapR, rect.bottom - h * 0.1f), h * 0.25f, h * 0.25f, fill)
+        }
+
         stroke.color = outlineColor
-        stroke.strokeWidth = 2.6f
+        stroke.strokeWidth = inkW
         canvas.drawRoundRect(rect, h * 0.45f, h * 0.45f, stroke)
     }
 
@@ -756,90 +915,144 @@ object StageRenderer {
         hip: Offset,
         chest: Offset,
         torsoWidth: Float,
-        topStyle: TopClothingStyle,
+        character: CartoonCharacter,
         topColor: Int,
         bottomColor: Int,
         outlineColor: Int,
+        inkW: Float,
         fill: Paint,
         stroke: Paint,
+        dir: Float = 1f,
         isBack: Boolean = false
     ) {
+        val topStyle = character.clothing.topStyle
         val cx = (hip.x + chest.x) * 0.5f
-        val topY = chest.y - torsoWidth * 0.14f
-        val botY = hip.y + torsoWidth * 0.22f
-        val rect = RectF(cx - torsoWidth * 0.56f, topY, cx + torsoWidth * 0.56f, botY)
+        val topY = chest.y - torsoWidth * 0.16f
+        val botY = hip.y + torsoWidth * 0.24f
+        val shoulderHalf = torsoWidth * if (character.style == com.example.domain.model.CharacterStyle.COMIC_HERO) 0.68f else 0.58f
+        val waistHalf = torsoWidth * if (character.body.bodyShape == com.example.domain.model.BodyShape.ROUND) 0.62f else 0.50f
+
+        val torsoPath = Path().apply {
+            moveTo(cx - shoulderHalf * 0.85f, topY)
+            quadTo(cx, topY - torsoWidth * 0.08f, cx + shoulderHalf * 0.85f, topY)
+            quadTo(cx + shoulderHalf * 1.06f, topY + (botY - topY) * 0.32f, cx + waistHalf, botY)
+            quadTo(cx, botY + torsoWidth * 0.08f, cx - waistHalf, botY)
+            quadTo(cx - shoulderHalf * 1.06f, topY + (botY - topY) * 0.32f, cx - shoulderHalf * 0.85f, topY)
+            close()
+        }
 
         fill.color = topColor
-        canvas.drawRoundRect(rect, torsoWidth * 0.34f, torsoWidth * 0.34f, fill)
+        canvas.drawPath(torsoPath, fill)
+
+        // 2-Tone Cel-Shading side shadow + chest rim highlight
+        canvas.save()
+        canvas.clipPath(torsoPath)
+        fill.color = blendColor(topColor, Color.BLACK, 0.24f)
+        val shadowLeft = if (dir > 0f) cx - shoulderHalf * 1.15f else cx + shoulderHalf * 0.18f
+        val shadowRight = if (dir > 0f) cx - shoulderHalf * 0.12f else cx + shoulderHalf * 1.15f
+        canvas.drawRect(shadowLeft, topY - 10f, shadowRight, botY + 10f, fill)
+
+        fill.color = blendColor(topColor, Color.WHITE, 0.16f)
+        val hiLeft = if (dir > 0f) cx + shoulderHalf * 0.32f else cx - shoulderHalf * 0.82f
+        val hiRight = if (dir > 0f) cx + shoulderHalf * 0.88f else cx - shoulderHalf * 0.28f
+        canvas.drawRect(hiLeft, topY, hiRight, botY * 0.82f + topY * 0.18f, fill)
+
+        if (!isBack) {
+            when (topStyle) {
+                TopClothingStyle.JACKET -> {
+                    fill.color = Color.WHITE
+                    canvas.drawRect(cx - torsoWidth * 0.12f, topY + 4f, cx + torsoWidth * 0.12f, botY - 4f, fill)
+                }
+                TopClothingStyle.HOODIE -> {
+                    // Hood collar + drawstrings + kangaroo pocket (signature hoodie look!)
+                    fill.color = blendColor(topColor, Color.BLACK, 0.22f)
+                    val hoodCollar = RectF(cx - torsoWidth * 0.34f, topY - 4f, cx + torsoWidth * 0.34f, topY + torsoWidth * 0.22f)
+                    canvas.drawRoundRect(hoodCollar, 14f, 14f, fill)
+                    val pocket = RectF(cx - torsoWidth * 0.34f, botY - torsoWidth * 0.36f, cx + torsoWidth * 0.34f, botY - 6f)
+                    canvas.drawRoundRect(pocket, 10f, 10f, fill)
+                    stroke.color = outlineColor
+                    stroke.strokeWidth = inkW * 0.75f
+                    canvas.drawRoundRect(pocket, 10f, 10f, stroke)
+                    // Hoodie cords
+                    stroke.color = Color.WHITE
+                    stroke.strokeWidth = inkW * 0.7f
+                    canvas.drawLine(cx - torsoWidth * 0.11f, topY + torsoWidth * 0.14f, cx - torsoWidth * 0.14f, topY + torsoWidth * 0.44f, stroke)
+                    canvas.drawLine(cx + torsoWidth * 0.11f, topY + torsoWidth * 0.14f, cx + torsoWidth * 0.14f, topY + torsoWidth * 0.44f, stroke)
+                }
+                TopClothingStyle.UNIFORM -> {
+                    if (character.clothing.accessory == BodyAccessory.CAPE || character.clothing.glassesStyle == GlassesStyle.HERO_MASK) {
+                        // Superhero chest seam + utility belt!
+                        fill.color = 0xFF00E5FF.toInt()
+                        canvas.drawCircle(cx, topY + (botY - topY) * 0.34f, torsoWidth * 0.11f, fill)
+                        fill.color = 0xFF141C2B.toInt()
+                        canvas.drawRect(cx - waistHalf * 1.05f, botY - torsoWidth * 0.20f, cx + waistHalf * 1.05f, botY - 2f, fill)
+                        fill.color = 0xFFFFB300.toInt()
+                        canvas.drawRoundRect(RectF(cx - torsoWidth * 0.14f, botY - torsoWidth * 0.22f, cx + torsoWidth * 0.14f, botY), 4f, 4f, fill)
+                    } else {
+                        fill.color = 0xFFE11D48.toInt()
+                        val tie = Path().apply {
+                            moveTo(cx, topY + 4f)
+                            lineTo(cx - torsoWidth * 0.08f, topY + torsoWidth * 0.45f)
+                            lineTo(cx, topY + torsoWidth * 0.58f)
+                            lineTo(cx + torsoWidth * 0.08f, topY + torsoWidth * 0.45f)
+                            close()
+                        }
+                        canvas.drawPath(tie, fill)
+                    }
+                }
+                TopClothingStyle.SHIRT -> {
+                    fill.color = blendColor(topColor, Color.WHITE, 0.35f)
+                    val collarL = Path().apply {
+                        moveTo(cx - torsoWidth * 0.24f, topY)
+                        lineTo(cx, topY + torsoWidth * 0.22f)
+                        lineTo(cx - torsoWidth * 0.04f, topY)
+                        close()
+                    }
+                    val collarR = Path().apply {
+                        moveTo(cx + torsoWidth * 0.24f, topY)
+                        lineTo(cx, topY + torsoWidth * 0.22f)
+                        lineTo(cx + torsoWidth * 0.04f, topY)
+                        close()
+                    }
+                    canvas.drawPath(collarL, fill)
+                    canvas.drawPath(collarR, fill)
+                }
+                TopClothingStyle.TRADITIONAL, TopClothingStyle.PUNJABI -> {
+                    stroke.color = 0xFFFFD166.toInt()
+                    stroke.strokeWidth = 3f
+                    canvas.drawLine(cx, topY + 4f, cx, botY - 4f, stroke)
+                }
+                TopClothingStyle.SAREE -> {
+                    fill.color = blendColor(topColor, 0xFFFFD166.toInt(), 0.35f)
+                    val pallu = Path().apply {
+                        moveTo(cx - torsoWidth * 0.52f, topY + 4f)
+                        lineTo(cx - torsoWidth * 0.18f, topY + 4f)
+                        lineTo(cx + torsoWidth * 0.52f, botY - 4f)
+                        lineTo(cx + torsoWidth * 0.18f, botY - 4f)
+                        close()
+                    }
+                    canvas.drawPath(pallu, fill)
+                }
+                TopClothingStyle.FOTUA -> {
+                    fill.color = 0xFFDC2626.toInt()
+                    canvas.drawRoundRect(RectF(cx + torsoWidth * 0.14f, topY, cx + torsoWidth * 0.44f, botY - 8f), 6f, 6f, fill)
+                }
+                TopClothingStyle.SALWAR_KAMEEZ -> {
+                    fill.color = blendColor(bottomColor, Color.WHITE, 0.2f)
+                    canvas.drawRect(cx - torsoWidth * 0.08f, topY + 8f, cx + torsoWidth * 0.08f, botY - 6f, fill)
+                }
+                else -> Unit
+            }
+        } else if (topStyle == TopClothingStyle.HOODIE) {
+            fill.color = blendColor(topColor, Color.BLACK, 0.18f)
+            val hood = RectF(cx - torsoWidth * 0.38f, topY - 4f, cx + torsoWidth * 0.38f, topY + torsoWidth * 0.32f)
+            canvas.drawRoundRect(hood, 14f, 14f, fill)
+        }
+        canvas.restore()
+
         stroke.color = outlineColor
-        stroke.strokeWidth = 3f
-        canvas.drawRoundRect(rect, torsoWidth * 0.34f, torsoWidth * 0.34f, stroke)
-
-        if (isBack) {
-            if (topStyle == TopClothingStyle.HOODIE) {
-                fill.color = blendColor(topColor, Color.BLACK, 0.16f)
-                val hood = RectF(cx - torsoWidth * 0.38f, topY - 4f, cx + torsoWidth * 0.38f, topY + torsoWidth * 0.32f)
-                canvas.drawRoundRect(hood, 14f, 14f, fill)
-                canvas.drawRoundRect(hood, 14f, 14f, stroke)
-            } else {
-                // Subtle back shoulder seam
-                stroke.color = blendColor(topColor, Color.BLACK, 0.25f)
-                stroke.strokeWidth = 2f
-                canvas.drawLine(cx, topY + 6f, cx, botY - 8f, stroke)
-            }
-            return
-        }
-
-        // Front Style details
-        when (topStyle) {
-            TopClothingStyle.JACKET -> {
-                fill.color = Color.WHITE
-                canvas.drawRect(cx - torsoWidth * 0.12f, topY + 4f, cx + torsoWidth * 0.12f, botY - 4f, fill)
-            }
-            TopClothingStyle.HOODIE -> {
-                fill.color = blendColor(topColor, Color.BLACK, 0.2f)
-                val pocket = RectF(cx - torsoWidth * 0.3f, botY - torsoWidth * 0.35f, cx + torsoWidth * 0.3f, botY - 6f)
-                canvas.drawRoundRect(pocket, 8f, 8f, fill)
-            }
-            TopClothingStyle.UNIFORM, TopClothingStyle.SHIRT -> {
-                fill.color = if (topStyle == TopClothingStyle.UNIFORM) 0xFFE11D48.toInt() else bottomColor
-                val tie = Path().apply {
-                    moveTo(cx, topY + 4f)
-                    lineTo(cx - torsoWidth * 0.08f, topY + torsoWidth * 0.45f)
-                    lineTo(cx, topY + torsoWidth * 0.58f)
-                    lineTo(cx + torsoWidth * 0.08f, topY + torsoWidth * 0.45f)
-                    close()
-                }
-                canvas.drawPath(tie, fill)
-            }
-            TopClothingStyle.TRADITIONAL, TopClothingStyle.PUNJABI -> {
-                stroke.color = 0xFFFFD166.toInt()
-                stroke.strokeWidth = 3f
-                canvas.drawLine(cx, topY + 4f, cx, botY - 4f, stroke)
-            }
-            TopClothingStyle.SAREE -> {
-                // Diagonal Saree pallu drape
-                fill.color = blendColor(topColor, 0xFFFFD166.toInt(), 0.35f)
-                val pallu = Path().apply {
-                    moveTo(cx - torsoWidth * 0.52f, topY + 4f)
-                    lineTo(cx - torsoWidth * 0.18f, topY + 4f)
-                    lineTo(cx + torsoWidth * 0.52f, botY - 4f)
-                    lineTo(cx + torsoWidth * 0.18f, botY - 4f)
-                    close()
-                }
-                canvas.drawPath(pallu, fill)
-            }
-            TopClothingStyle.FOTUA -> {
-                // Shoulder Gamcha stripe
-                fill.color = 0xFFDC2626.toInt()
-                canvas.drawRoundRect(RectF(cx + torsoWidth * 0.14f, topY, cx + torsoWidth * 0.44f, botY - 8f), 6f, 6f, fill)
-            }
-            TopClothingStyle.SALWAR_KAMEEZ -> {
-                fill.color = blendColor(bottomColor, Color.WHITE, 0.2f)
-                canvas.drawRect(cx - torsoWidth * 0.08f, topY + 8f, cx + torsoWidth * 0.08f, botY - 6f, fill)
-            }
-            else -> Unit
-        }
+        stroke.strokeWidth = inkW
+        canvas.drawPath(torsoPath, stroke)
     }
 
     private fun drawHeadAndFace(
@@ -851,6 +1064,7 @@ object StageRenderer {
         character: CartoonCharacter,
         evalChar: EvaluatedCharacter,
         outlineColor: Int,
+        inkW: Float,
         fillPaint: Paint,
         strokePaint: Paint
     ) {
@@ -896,7 +1110,7 @@ object StageRenderer {
             canvas.drawCircle(headCenter.x + headRadius * 0.96f, headCenter.y + headRadius * 0.08f, earR, fillPaint)
         }
 
-        // Head Shape
+        // Head Shape + subtle 2-tone cel cheek shading
         fillPaint.color = skin
         val headWidthFactor = if (isSide) 0.86f else 1.0f
         val headRect = when (character.face.faceShape) {
@@ -907,8 +1121,19 @@ object StageRenderer {
         }
         val corner = if (character.face.faceShape == FaceShape.SQUARE) headRadius * 0.36f else headRadius * 0.92f
         canvas.drawRoundRect(headRect, corner, corner, fillPaint)
+        // Subtle cel rim highlight & shadow on cheek/jaw
+        val headClip = Path().apply { addRoundRect(headRect, corner, corner, Path.Direction.CW) }
+        canvas.save()
+        canvas.clipPath(headClip)
+        fillPaint.color = blendColor(skin, Color.BLACK, 0.14f)
+        canvas.drawOval(
+            RectF(headCenter.x - dir * headRadius * 1.25f, headCenter.y - headRadius * 0.9f, headCenter.x - dir * headRadius * 0.35f, headCenter.y + headRadius * 1.15f),
+            fillPaint
+        )
+        canvas.restore()
+
         strokePaint.color = outlineColor
-        strokePaint.strokeWidth = 3f
+        strokePaint.strokeWidth = inkW
         canvas.drawRoundRect(headRect, corner, corner, strokePaint)
 
         // Full Back-of-Head view (no facial features visible)
@@ -916,7 +1141,7 @@ object StageRenderer {
             if (character.hair.style != HairStyle.BALD) {
                 fillPaint.color = hairColor
                 strokePaint.color = outlineColor
-                strokePaint.strokeWidth = 2.6f
+                strokePaint.strokeWidth = inkW
                 val backHairRect = RectF(
                     headRect.left - headRadius * 0.04f,
                     headRect.top - headRadius * 0.06f,
@@ -968,10 +1193,14 @@ object StageRenderer {
             }
         }
 
-        // Eyes
+        // Eyes & Superhero Mask base (if HERO_MASK is selected, draw sleek black domino mask behind eyes!)
         val eyeY = headCenter.y - headRadius * 0.08f
         val eyeSpacing = if (isSide) headRadius * 0.22f else headRadius * 0.36f
-        val eyeR = headRadius * 0.18f * character.face.eyeSize.coerceIn(0.75f, 1.35f)
+        val eyeR = headRadius * 0.21f * character.face.eyeSize.coerceIn(0.75f, 1.35f)
+        if (character.clothing.glassesStyle == GlassesStyle.HERO_MASK) {
+            drawHeroMask(canvas, headCenter.x + lookShiftX, eyeY, eyeSpacing, eyeR, outlineColor, inkW, fillPaint, strokePaint)
+        }
+
         val pupilOffset = when (evalChar.eyeDirection) {
             EyeDirection.LEFT -> Offset(-eyeR * 0.32f, 0f)
             EyeDirection.RIGHT -> Offset(eyeR * 0.32f, 0f)
@@ -986,44 +1215,47 @@ object StageRenderer {
             val openScale = (1f - evalChar.eyeBlinkAmount).coerceIn(0.08f, 1f)
             if (openScale < 0.18f) {
                 strokePaint.color = outlineColor
-                strokePaint.strokeWidth = 3.2f
+                strokePaint.strokeWidth = inkW * 1.1f
                 canvas.drawLine(ex - eyeR, eyeY, ex + eyeR, eyeY, strokePaint)
             } else {
-                val eyeH = eyeR * (if (character.face.eyeShape == EyeShape.ALMOND) 0.78f else 1.08f) * openScale
+                val eyeH = eyeR * (if (character.face.eyeShape == EyeShape.ALMOND) 0.78f else 1.12f) * openScale
                 val eyeRect = RectF(ex - eyeR, eyeY - eyeH, ex + eyeR, eyeY + eyeH)
                 fillPaint.color = Color.WHITE
                 canvas.drawOval(eyeRect, fillPaint)
                 strokePaint.color = outlineColor
-                strokePaint.strokeWidth = 2.2f
+                strokePaint.strokeWidth = inkW * 0.75f
                 canvas.drawOval(eyeRect, strokePaint)
+                // Bold upper eyelid ink accent (iconic cartoon expressiveness!)
+                strokePaint.strokeWidth = inkW * 1.15f
+                canvas.drawArc(eyeRect, 195f, 150f, false, strokePaint)
 
-                // Iris + pupil
+                // Iris + pupil + bright twin catchlight
                 fillPaint.color = character.face.eyeColorHex.toInt()
                 val irisR = eyeR * 0.56f * openScale.coerceAtLeast(0.5f)
                 canvas.drawCircle(ex + pupilOffset.x, eyeY + pupilOffset.y, irisR, fillPaint)
                 fillPaint.color = Color.BLACK
-                canvas.drawCircle(ex + pupilOffset.x, eyeY + pupilOffset.y, irisR * 0.54f, fillPaint)
-                // Catchlight
+                canvas.drawCircle(ex + pupilOffset.x, eyeY + pupilOffset.y, irisR * 0.56f, fillPaint)
                 fillPaint.color = Color.WHITE
-                canvas.drawCircle(ex + pupilOffset.x - irisR * 0.28f, eyeY + pupilOffset.y - irisR * 0.28f, irisR * 0.24f, fillPaint)
+                canvas.drawCircle(ex + pupilOffset.x - irisR * 0.30f, eyeY + pupilOffset.y - irisR * 0.30f, irisR * 0.28f, fillPaint)
+                canvas.drawCircle(ex + pupilOffset.x + irisR * 0.22f, eyeY + pupilOffset.y + irisR * 0.22f, irisR * 0.12f, fillPaint)
             }
 
-            // Eyebrow
+            // Expressive Eyebrow
             val browTilt = when (evalChar.expression) {
-                FacialExpression.ANGRY -> side * 6f
+                FacialExpression.ANGRY -> side * 6.5f
                 FacialExpression.SAD, FacialExpression.CRY, FacialExpression.SHY -> -side * 5f
                 FacialExpression.SURPRISED, FacialExpression.SHOCKED -> -4f
                 else -> 0f
             }
             val browLift = if (evalChar.expression == FacialExpression.SURPRISED || evalChar.expression == FacialExpression.SHOCKED) -eyeR * 0.45f else 0f
-            strokePaint.color = blendColor(hairColor, Color.BLACK, 0.25f)
+            strokePaint.color = blendColor(hairColor, Color.BLACK, 0.35f)
             strokePaint.strokeWidth = when (character.face.eyebrowStyle) {
-                EyebrowStyle.THICK -> 5.2f
-                EyebrowStyle.THIN -> 2.4f
-                else -> 3.6f
+                EyebrowStyle.THICK -> inkW * 1.65f
+                EyebrowStyle.THIN -> inkW * 0.78f
+                else -> inkW * 1.15f
             }
-            val by = eyeY - eyeR * 1.45f + browLift
-            canvas.drawLine(ex - eyeR * 0.9f, by - browTilt, ex + eyeR * 0.9f, by + browTilt, strokePaint)
+            val by = eyeY - eyeR * 1.42f + browLift
+            canvas.drawLine(ex - eyeR * 0.92f, by - browTilt, ex + eyeR * 0.92f, by + browTilt, strokePaint)
         }
 
         // Cry tears
@@ -1033,24 +1265,36 @@ object StageRenderer {
             canvas.drawOval(RectF(headCenter.x + lookShiftX + eyeSpacing - 4f, eyeY + eyeR, headCenter.x + lookShiftX + eyeSpacing + 4f, eyeY + eyeR * 2.2f), fillPaint)
         }
 
-        // Nose
+        // Nose (including 3D-shaded LONG_COMIC & POINTED noses from hero banner!)
         val noseX = headCenter.x + lookShiftX * 1.15f
         val noseY = headCenter.y + headRadius * 0.16f
         strokePaint.color = outlineColor
-        strokePaint.strokeWidth = 2.6f
+        strokePaint.strokeWidth = inkW * 0.82f
         when (character.face.noseStyle) {
+            NoseStyle.LONG_COMIC -> {
+                val np = Path().apply {
+                    moveTo(noseX, noseY - headRadius * 0.11f)
+                    quadTo(noseX + dir * headRadius * 0.38f, noseY - headRadius * 0.02f, noseX + dir * headRadius * 0.30f, noseY + headRadius * 0.12f)
+                    quadTo(noseX + dir * headRadius * 0.12f, noseY + headRadius * 0.14f, noseX, noseY + headRadius * 0.08f)
+                }
+                fillPaint.color = blendColor(skin, 0xFFE07A5F.toInt(), 0.25f)
+                canvas.drawPath(np, fillPaint)
+                canvas.drawPath(np, strokePaint)
+            }
             NoseStyle.POINTED -> {
                 val np = Path().apply {
                     moveTo(noseX, noseY - headRadius * 0.08f)
-                    lineTo(noseX + dir * headRadius * 0.14f, noseY + headRadius * 0.06f)
-                    lineTo(noseX, noseY + headRadius * 0.09f)
+                    lineTo(noseX + dir * headRadius * 0.18f, noseY + headRadius * 0.06f)
+                    lineTo(noseX, noseY + headRadius * 0.10f)
                 }
+                fillPaint.color = blendColor(skin, Color.BLACK, 0.10f)
+                canvas.drawPath(np, fillPaint)
                 canvas.drawPath(np, strokePaint)
             }
             else -> canvas.drawArc(RectF(noseX - 6f, noseY - 4f, noseX + 6f, noseY + 6f), 0f, 180f, false, strokePaint)
         }
 
-        // Mouth (Viseme + Expression)
+        // Mouth (Viseme + Expression — Comic inked mouth with teeth & tongue!)
         drawMouth(
             canvas = canvas,
             cx = headCenter.x + lookShiftX,
@@ -1058,17 +1302,19 @@ object StageRenderer {
             headRadius = headRadius,
             viseme = evalChar.viseme,
             expression = evalChar.expression,
+            outlineColor = outlineColor,
+            inkW = inkW,
             fill = fillPaint,
             stroke = strokePaint
         )
 
-        // Glasses
-        if (character.clothing.glassesStyle != GlassesStyle.NONE) {
-            drawGlasses(canvas, headCenter.x + lookShiftX, eyeY, eyeSpacing, eyeR, character.clothing.glassesStyle, fillPaint, strokePaint)
+        // Glasses (excluding HERO_MASK already drawn under eyes)
+        if (character.clothing.glassesStyle != GlassesStyle.NONE && character.clothing.glassesStyle != GlassesStyle.HERO_MASK) {
+            drawGlasses(canvas, headCenter.x + lookShiftX, eyeY, eyeSpacing, eyeR, character.clothing.glassesStyle, inkW, fillPaint, strokePaint)
         }
 
-        // Top Hair
-        drawFrontHair(canvas, headCenter, headRadius, dir, character.hair.style, hairColor, outlineColor, fillPaint, strokePaint)
+        // Top Hair with cel highlight streak
+        drawFrontHair(canvas, headCenter, headRadius, dir, character.hair.style, hairColor, outlineColor, inkW, fillPaint, strokePaint)
 
         // Hair Accessory
         if (character.hair.accessory == HairAccessory.HEADBAND) {
@@ -1086,6 +1332,9 @@ object StageRenderer {
                 close()
             }
             canvas.drawPath(crown, fillPaint)
+            strokePaint.color = outlineColor
+            strokePaint.strokeWidth = inkW * 0.8f
+            canvas.drawPath(crown, strokePaint)
         }
 
         // Hat
@@ -1096,6 +1345,34 @@ object StageRenderer {
         canvas.restore()
     }
 
+    private fun drawHeroMask(
+        canvas: Canvas,
+        cx: Float,
+        eyeY: Float,
+        spacing: Float,
+        eyeR: Float,
+        outlineColor: Int,
+        inkW: Float,
+        fill: Paint,
+        stroke: Paint
+    ) {
+        val w = spacing + eyeR * 1.48f
+        val h = eyeR * 1.25f
+        val mask = Path().apply {
+            moveTo(cx - w, eyeY - h * 0.85f)
+            quadTo(cx, eyeY - h * 0.35f, cx + w, eyeY - h * 0.85f)
+            lineTo(cx + w * 0.95f, eyeY + h * 0.72f)
+            quadTo(cx + spacing * 0.4f, eyeY + h * 0.9f, cx, eyeY + h * 0.25f)
+            quadTo(cx - spacing * 0.4f, eyeY + h * 0.9f, cx - w * 0.95f, eyeY + h * 0.72f)
+            close()
+        }
+        fill.color = 0xFF141C2B.toInt()
+        canvas.drawPath(mask, fill)
+        stroke.color = outlineColor
+        stroke.strokeWidth = inkW * 0.85f
+        canvas.drawPath(mask, stroke)
+    }
+
     private fun drawMouth(
         canvas: Canvas,
         cx: Float,
@@ -1103,65 +1380,85 @@ object StageRenderer {
         headRadius: Float,
         viseme: Viseme,
         expression: FacialExpression,
+        outlineColor: Int,
+        inkW: Float,
         fill: Paint,
         stroke: Paint
     ) {
-        val mw = headRadius * 0.36f
-        val mh = headRadius * 0.24f
+        val mw = headRadius * 0.40f
+        val mh = headRadius * 0.28f
         if (viseme != Viseme.REST) {
             when (viseme) {
                 Viseme.AH -> {
-                    fill.color = 0xFF7F1D1D.toInt()
-                    canvas.drawOval(RectF(cx - mw * 0.85f, cy - mh * 0.55f, cx + mw * 0.85f, cy + mh * 1.05f), fill)
+                    val mRect = RectF(cx - mw * 0.92f, cy - mh * 0.48f, cx + mw * 0.92f, cy + mh * 1.05f)
+                    fill.color = 0xFF5C111B.toInt()
+                    canvas.drawArc(mRect, 0f, 180f, true, fill)
+                    fill.color = 0xFFFF758F.toInt()
+                    canvas.drawOval(RectF(cx - mw * 0.45f, cy + mh * 0.35f, cx + mw * 0.45f, cy + mh * 0.95f), fill)
                     fill.color = Color.WHITE
-                    canvas.drawRect(cx - mw * 0.55f, cy - mh * 0.48f, cx + mw * 0.55f, cy - mh * 0.1f, fill)
+                    canvas.drawRect(cx - mw * 0.68f, cy - mh * 0.46f, cx + mw * 0.68f, cy + mh * 0.02f, fill)
+                    stroke.color = outlineColor
+                    stroke.strokeWidth = inkW * 0.8f
+                    canvas.drawArc(mRect, 0f, 180f, true, stroke)
                 }
                 Viseme.OO -> {
-                    fill.color = 0xFF7F1D1D.toInt()
-                    canvas.drawCircle(cx, cy + mh * 0.2f, mw * 0.45f, fill)
+                    fill.color = 0xFF5C111B.toInt()
+                    canvas.drawCircle(cx, cy + mh * 0.22f, mw * 0.42f, fill)
+                    stroke.color = outlineColor
+                    stroke.strokeWidth = inkW * 0.8f
+                    canvas.drawCircle(cx, cy + mh * 0.22f, mw * 0.42f, stroke)
                 }
                 Viseme.EE -> {
+                    val r = RectF(cx - mw, cy - mh * 0.28f, cx + mw, cy + mh * 0.48f)
                     fill.color = Color.WHITE
-                    canvas.drawRoundRect(RectF(cx - mw, cy - mh * 0.3f, cx + mw, cy + mh * 0.45f), 8f, 8f, fill)
-                    stroke.color = 0xFF141824.toInt()
-                    stroke.strokeWidth = 2.2f
-                    canvas.drawRoundRect(RectF(cx - mw, cy - mh * 0.3f, cx + mw, cy + mh * 0.45f), 8f, 8f, stroke)
+                    canvas.drawRoundRect(r, 8f, 8f, fill)
+                    stroke.color = outlineColor
+                    stroke.strokeWidth = inkW * 0.8f
+                    canvas.drawRoundRect(r, 8f, 8f, stroke)
                 }
                 Viseme.MM -> {
-                    stroke.color = 0xFF141824.toInt()
-                    stroke.strokeWidth = 3.5f
-                    canvas.drawLine(cx - mw * 0.8f, cy, cx + mw * 0.8f, cy, stroke)
+                    stroke.color = outlineColor
+                    stroke.strokeWidth = inkW * 1.05f
+                    canvas.drawLine(cx - mw * 0.82f, cy, cx + mw * 0.82f, cy, stroke)
                 }
                 else -> {
-                    fill.color = 0xFF7F1D1D.toInt()
-                    canvas.drawOval(RectF(cx - mw * 0.7f, cy - mh * 0.25f, cx + mw * 0.7f, cy + mh * 0.65f), fill)
+                    val r = RectF(cx - mw * 0.72f, cy - mh * 0.22f, cx + mw * 0.72f, cy + mh * 0.68f)
+                    fill.color = 0xFF5C111B.toInt()
+                    canvas.drawOval(r, fill)
+                    stroke.color = outlineColor
+                    stroke.strokeWidth = inkW * 0.75f
+                    canvas.drawOval(r, stroke)
                 }
             }
             return
         }
 
-        stroke.color = 0xFF141824.toInt()
-        stroke.strokeWidth = 3f
+        stroke.color = outlineColor
+        stroke.strokeWidth = inkW * 0.95f
         when (expression) {
             FacialExpression.LAUGH -> {
-                fill.color = 0xFF991B1B.toInt()
-                val rect = RectF(cx - mw, cy - mh * 0.2f, cx + mw, cy + mh * 1.1f)
+                val rect = RectF(cx - mw, cy - mh * 0.25f, cx + mw, cy + mh * 1.15f)
+                fill.color = 0xFF5C111B.toInt()
                 canvas.drawArc(rect, 0f, 180f, true, fill)
+                fill.color = 0xFFFF758F.toInt()
+                canvas.drawOval(RectF(cx - mw * 0.48f, cy + mh * 0.42f, cx + mw * 0.48f, cy + mh * 1.02f), fill)
                 fill.color = Color.WHITE
-                canvas.drawRect(cx - mw * 0.7f, cy - mh * 0.2f, cx + mw * 0.7f, cy + mh * 0.18f, fill)
+                canvas.drawRect(cx - mw * 0.75f, cy - mh * 0.25f, cx + mw * 0.75f, cy + mh * 0.20f, fill)
                 canvas.drawArc(rect, 0f, 180f, true, stroke)
             }
-            FacialExpression.SMILE -> canvas.drawArc(RectF(cx - mw * 0.85f, cy - mh * 0.5f, cx + mw * 0.85f, cy + mh * 0.55f), 15f, 150f, false, stroke)
+            FacialExpression.SMILE -> canvas.drawArc(RectF(cx - mw * 0.85f, cy - mh * 0.48f, cx + mw * 0.85f, cy + mh * 0.58f), 15f, 150f, false, stroke)
             FacialExpression.SAD, FacialExpression.CRY -> canvas.drawArc(RectF(cx - mw * 0.75f, cy + mh * 0.1f, cx + mw * 0.75f, cy + mh), 200f, 140f, false, stroke)
             FacialExpression.ANGRY -> {
                 fill.color = Color.WHITE
-                val rect = RectF(cx - mw * 0.8f, cy - mh * 0.2f, cx + mw * 0.8f, cy + mh * 0.45f)
+                val rect = RectF(cx - mw * 0.85f, cy - mh * 0.2f, cx + mw * 0.85f, cy + mh * 0.48f)
                 canvas.drawRoundRect(rect, 6f, 6f, fill)
                 canvas.drawRoundRect(rect, 6f, 6f, stroke)
             }
             FacialExpression.SURPRISED, FacialExpression.SHOCKED -> {
-                fill.color = 0xFF7F1D1D.toInt()
-                canvas.drawOval(RectF(cx - mw * 0.48f, cy - mh * 0.25f, cx + mw * 0.48f, cy + mh * 0.85f), fill)
+                val r = RectF(cx - mw * 0.50f, cy - mh * 0.25f, cx + mw * 0.50f, cy + mh * 0.85f)
+                fill.color = 0xFF5C111B.toInt()
+                canvas.drawOval(r, fill)
+                canvas.drawOval(r, stroke)
             }
             FacialExpression.CONFUSED -> canvas.drawLine(cx - mw * 0.6f, cy + 4f, cx + mw * 0.6f, cy - 5f, stroke)
             else -> canvas.drawLine(cx - mw * 0.65f, cy + 2f, cx + mw * 0.65f, cy + 2f, stroke)
@@ -1175,10 +1472,11 @@ object StageRenderer {
         spacing: Float,
         eyeR: Float,
         style: GlassesStyle,
+        inkW: Float,
         fill: Paint,
         stroke: Paint
     ) {
-        val frameR = eyeR * 1.38f
+        val frameR = eyeR * 1.42f
         if (style == GlassesStyle.SUNGLASSES || style == GlassesStyle.VISOR) {
             fill.color = if (style == GlassesStyle.VISOR) 0xCC00E5FF.toInt() else 0xDD111827.toInt()
             if (style == GlassesStyle.VISOR) {
@@ -1188,14 +1486,25 @@ object StageRenderer {
             canvas.drawRoundRect(RectF(cx - spacing - frameR, eyeY - frameR * 0.8f, cx - spacing + frameR, eyeY + frameR * 0.8f), 8f, 8f, fill)
             canvas.drawRoundRect(RectF(cx + spacing - frameR, eyeY - frameR * 0.8f, cx + spacing + frameR, eyeY + frameR * 0.8f), 8f, 8f, fill)
         }
-        stroke.color = 0xFF1E293B.toInt()
-        stroke.strokeWidth = 3.2f
+        // Subtle translucent lens shine
+        fill.color = Color.argb(42, 210, 245, 255)
+        if (style == GlassesStyle.ROUND) {
+            canvas.drawCircle(cx - spacing, eyeY, frameR, fill)
+            canvas.drawCircle(cx + spacing, eyeY, frameR, fill)
+        } else {
+            canvas.drawRoundRect(RectF(cx - spacing - frameR, eyeY - frameR * 0.82f, cx - spacing + frameR, eyeY + frameR * 0.82f), 6f, 6f, fill)
+            canvas.drawRoundRect(RectF(cx + spacing - frameR, eyeY - frameR * 0.82f, cx + spacing + frameR, eyeY + frameR * 0.82f), 6f, 6f, fill)
+        }
+
+        // Bold thick comic frame matching opening hero character!
+        stroke.color = 0xFF0A0F1A.toInt()
+        stroke.strokeWidth = inkW * 1.45f
         if (style == GlassesStyle.ROUND) {
             canvas.drawCircle(cx - spacing, eyeY, frameR, stroke)
             canvas.drawCircle(cx + spacing, eyeY, frameR, stroke)
         } else {
-            canvas.drawRoundRect(RectF(cx - spacing - frameR, eyeY - frameR * 0.8f, cx - spacing + frameR, eyeY + frameR * 0.8f), 6f, 6f, stroke)
-            canvas.drawRoundRect(RectF(cx + spacing - frameR, eyeY - frameR * 0.8f, cx + spacing + frameR, eyeY + frameR * 0.8f), 6f, 6f, stroke)
+            canvas.drawRoundRect(RectF(cx - spacing - frameR, eyeY - frameR * 0.82f, cx - spacing + frameR, eyeY + frameR * 0.82f), 6f, 6f, stroke)
+            canvas.drawRoundRect(RectF(cx + spacing - frameR, eyeY - frameR * 0.82f, cx + spacing + frameR, eyeY + frameR * 0.82f), 6f, 6f, stroke)
         }
         canvas.drawLine(cx - spacing + frameR, eyeY, cx + spacing - frameR, eyeY, stroke)
     }
@@ -1208,29 +1517,70 @@ object StageRenderer {
         style: HairStyle,
         hairColor: Int,
         outlineColor: Int,
+        inkW: Float,
         fill: Paint,
         stroke: Paint
     ) {
         if (style == HairStyle.BALD) return
+        val sheenColor = blendColor(hairColor, Color.WHITE, 0.24f)
         fill.color = hairColor
         stroke.color = outlineColor
-        stroke.strokeWidth = 2.6f
+        stroke.strokeWidth = inkW
 
         when (style) {
             HairStyle.SPIKY -> {
                 val p = Path().apply {
-                    moveTo(c.x - r * 0.96f, c.y - r * 0.25f)
-                    lineTo(c.x - r * 0.85f, c.y - r * 1.15f)
-                    lineTo(c.x - r * 0.35f, c.y - r * 0.88f)
-                    lineTo(c.x, c.y - r * 1.38f)
-                    lineTo(c.x + r * 0.38f, c.y - r * 0.9f)
-                    lineTo(c.x + r * 0.88f, c.y - r * 1.15f)
-                    lineTo(c.x + r * 0.96f, c.y - r * 0.25f)
-                    quadTo(c.x, c.y - r * 0.65f, c.x - r * 0.96f, c.y - r * 0.25f)
+                    moveTo(c.x - r * 1.02f, c.y - r * 0.16f)
+                    lineTo(c.x - r * 1.08f, c.y - r * 0.92f)
+                    lineTo(c.x - r * 0.65f, c.y - r * 0.82f)
+                    lineTo(c.x - r * 0.58f, c.y - r * 1.44f)
+                    lineTo(c.x - r * 0.08f, c.y - r * 1.04f)
+                    lineTo(c.x + r * 0.24f, c.y - r * 1.56f)
+                    lineTo(c.x + r * 0.45f, c.y - r * 1.02f)
+                    lineTo(c.x + r * 1.08f, c.y - r * 1.35f)
+                    lineTo(c.x + r * 0.98f, c.y - r * 0.26f)
+                    quadTo(c.x + r * 0.12f, c.y - r * 0.72f, c.x - r * 1.02f, c.y - r * 0.16f)
                     close()
                 }
                 canvas.drawPath(p, fill)
+                // Glossy cel hair sheen
+                stroke.color = sheenColor
+                stroke.strokeWidth = inkW * 1.15f
+                canvas.drawLine(c.x - r * 0.42f, c.y - r * 0.96f, c.x + r * 0.42f, c.y - r * 1.04f, stroke)
+                stroke.color = outlineColor
+                stroke.strokeWidth = inkW
                 canvas.drawPath(p, stroke)
+            }
+            HairStyle.POMPADOUR -> {
+                val pomp = Path().apply {
+                    moveTo(c.x - r * 0.98f, c.y - r * 0.22f)
+                    quadTo(c.x - r * 1.05f, c.y - r * 1.25f, c.x - r * 0.15f, c.y - r * 1.46f)
+                    quadTo(c.x + dir * r * 0.95f, c.y - r * 1.58f, c.x + dir * r * 0.85f, c.y - r * 0.76f)
+                    quadTo(c.x, c.y - r * 0.56f, c.x - r * 0.98f, c.y - r * 0.22f)
+                    close()
+                }
+                canvas.drawPath(pomp, fill)
+                stroke.color = sheenColor
+                stroke.strokeWidth = inkW * 1.2f
+                canvas.drawArc(RectF(c.x - r * 0.4f, c.y - r * 1.28f, c.x + r * 0.55f, c.y - r * 0.78f), 200f, 120f, false, stroke)
+                stroke.color = outlineColor
+                stroke.strokeWidth = inkW
+                canvas.drawPath(pomp, stroke)
+            }
+            HairStyle.TUFT -> {
+                val tuft = Path().apply {
+                    moveTo(c.x - r * 0.94f, c.y - r * 0.30f)
+                    quadTo(c.x - r * 0.70f, c.y - r * 1.12f, c.x - r * 0.12f, c.y - r * 1.02f)
+                    lineTo(c.x - r * 0.22f, c.y - r * 1.44f)
+                    lineTo(c.x + r * 0.14f, c.y - r * 1.10f)
+                    lineTo(c.x + r * 0.36f, c.y - r * 1.40f)
+                    lineTo(c.x + r * 0.56f, c.y - r * 0.96f)
+                    quadTo(c.x + r * 0.96f, c.y - r * 0.80f, c.x + r * 0.94f, c.y - r * 0.30f)
+                    quadTo(c.x, c.y - r * 0.64f, c.x - r * 0.94f, c.y - r * 0.30f)
+                    close()
+                }
+                canvas.drawPath(tuft, fill)
+                canvas.drawPath(tuft, stroke)
             }
             HairStyle.CURLY -> {
                 for (a in -3..3) {
@@ -1238,19 +1588,23 @@ object StageRenderer {
                     val cx = c.x + (cos(ang) * r * 0.88f).toFloat()
                     val cy = c.y + (sin(ang) * r * 0.88f).toFloat()
                     canvas.drawCircle(cx, cy, r * 0.36f, fill)
+                    canvas.drawCircle(cx, cy, r * 0.36f, stroke)
                 }
             }
             else -> {
-                val hairArc = RectF(c.x - r * 1.02f, c.y - r * 1.12f, c.x + r * 1.02f, c.y + r * 0.45f)
+                val hairArc = RectF(c.x - r * 1.02f, c.y - r * 1.14f, c.x + r * 1.02f, c.y + r * 0.45f)
                 canvas.drawArc(hairArc, 185f, 170f, true, fill)
                 canvas.drawArc(hairArc, 185f, 170f, false, stroke)
-                // Bangs sweep
                 val bang = Path().apply {
                     moveTo(c.x - r * 0.7f, c.y - r * 0.55f)
                     quadTo(c.x + dir * r * 0.1f, c.y - r * 0.22f, c.x + r * 0.8f, c.y - r * 0.52f)
                     quadTo(c.x, c.y - r * 0.85f, c.x - r * 0.7f, c.y - r * 0.55f)
                 }
                 canvas.drawPath(bang, fill)
+                // Glossy cel sheen
+                stroke.color = sheenColor
+                stroke.strokeWidth = inkW * 1.1f
+                canvas.drawArc(RectF(c.x - r * 0.55f, c.y - r * 0.96f, c.x + r * 0.55f, c.y - r * 0.40f), 205f, 130f, false, stroke)
             }
         }
     }
@@ -1326,8 +1680,17 @@ object StageRenderer {
         fill: Paint,
         stroke: Paint
     ) {
-        stroke.color = 0xCC00E5FF.toInt()
-        stroke.strokeWidth = 3f
+        // Outer luminous neon-cyan glow matching hero banner skeleton overlay
+        stroke.color = 0x4800E5FF.toInt()
+        stroke.strokeWidth = 9.5f
+        for (joint in RigJoint.entries) {
+            val parent = joint.parent ?: continue
+            val pPos = rig.joints[parent] ?: continue
+            val cPos = rig.joints[joint] ?: continue
+            canvas.drawLine(pPos.x, pPos.y, cPos.x, cPos.y, stroke)
+        }
+        stroke.color = 0xFF00E5FF.toInt()
+        stroke.strokeWidth = 3.2f
         for (joint in RigJoint.entries) {
             val parent = joint.parent ?: continue
             val pPos = rig.joints[parent] ?: continue
@@ -1336,11 +1699,12 @@ object StageRenderer {
         }
         for ((joint, pos) in rig.joints) {
             val isSel = joint == selectedJoint
+            fill.color = if (isSel) 0x55FFB300.toInt() else 0x5500E5FF.toInt()
+            canvas.drawCircle(pos.x, pos.y, if (isSel) 13f else 9f, fill)
             fill.color = if (isSel) 0xFFFFB300.toInt() else 0xFF00E5FF.toInt()
-            canvas.drawCircle(pos.x, pos.y, if (isSel) 9f else 5.5f, fill)
-            stroke.color = 0xFF0A0E17.toInt()
-            stroke.strokeWidth = 2f
-            canvas.drawCircle(pos.x, pos.y, if (isSel) 9f else 5.5f, stroke)
+            canvas.drawCircle(pos.x, pos.y, if (isSel) 8.5f else 5.2f, fill)
+            fill.color = Color.WHITE
+            canvas.drawCircle(pos.x, pos.y, if (isSel) 3.5f else 2.0f, fill)
         }
     }
 
@@ -1517,6 +1881,81 @@ object StageRenderer {
             PropType.TREE -> {
                 drawCartoonTree(canvas, 0f, size * 0.65f, size * 2.2f, fill, stroke)
             }
+            PropType.PARCEL -> {
+                fill.color = 0xFFD97706.toInt()
+                canvas.drawRoundRect(RectF(-size * 0.42f, -size * 0.34f, size * 0.42f, size * 0.34f), 6f, 6f, fill)
+                canvas.drawRoundRect(RectF(-size * 0.42f, -size * 0.34f, size * 0.42f, size * 0.34f), 6f, 6f, stroke)
+                fill.color = 0xFFDC2626.toInt()
+                canvas.drawRect(-size * 0.07f, -size * 0.34f, size * 0.07f, size * 0.34f, fill)
+                canvas.drawRect(-size * 0.42f, -size * 0.06f, size * 0.42f, size * 0.06f, fill)
+            }
+            PropType.TRUCK -> {
+                fill.color = baseColor
+                canvas.drawRoundRect(RectF(-size * 1.45f, -size * 0.72f, size * 0.45f, size * 0.26f), 8f, 8f, fill)
+                canvas.drawRoundRect(RectF(-size * 1.45f, -size * 0.72f, size * 0.45f, size * 0.26f), 8f, 8f, stroke)
+                fill.color = 0xFF0EA5E9.toInt()
+                canvas.drawRoundRect(RectF(size * 0.45f, -size * 0.48f, size * 1.25f, size * 0.26f), 10f, 10f, fill)
+                canvas.drawRoundRect(RectF(size * 0.45f, -size * 0.48f, size * 1.25f, size * 0.26f), 10f, 10f, stroke)
+                fill.color = 0xFFBAE6FD.toInt()
+                canvas.drawRect(size * 0.62f, -size * 0.40f, size * 1.12f, -size * 0.14f, fill)
+                fill.color = 0xFF111827.toInt()
+                canvas.drawCircle(-size * 0.92f, size * 0.36f, size * 0.28f, fill)
+                canvas.drawCircle(size * 0.05f, size * 0.36f, size * 0.28f, fill)
+                canvas.drawCircle(size * 0.92f, size * 0.36f, size * 0.28f, fill)
+            }
+            PropType.MOTORBIKE -> {
+                fill.color = baseColor
+                canvas.drawRoundRect(RectF(-size * 0.65f, -size * 0.32f, size * 0.55f, size * 0.08f), 10f, 10f, fill)
+                canvas.drawRoundRect(RectF(-size * 0.65f, -size * 0.32f, size * 0.55f, size * 0.08f), 10f, 10f, stroke)
+                stroke.color = 0xFF1E293B.toInt()
+                stroke.strokeWidth = 4.5f
+                canvas.drawLine(size * 0.38f, -size * 0.48f, size * 0.68f, size * 0.26f, stroke)
+                fill.color = 0xFF111827.toInt()
+                canvas.drawCircle(-size * 0.65f, size * 0.28f, size * 0.26f, fill)
+                canvas.drawCircle(size * 0.68f, size * 0.28f, size * 0.26f, fill)
+            }
+            PropType.TRAIN -> {
+                fill.color = 0xFF1D4ED8.toInt()
+                canvas.drawRoundRect(RectF(-size * 1.65f, -size * 0.85f, size * 1.65f, size * 0.28f), 12f, 12f, fill)
+                canvas.drawRoundRect(RectF(-size * 1.65f, -size * 0.85f, size * 1.65f, size * 0.28f), 12f, 12f, stroke)
+                fill.color = 0xFFFACC15.toInt()
+                canvas.drawRect(-size * 1.65f, -size * 0.14f, size * 1.65f, -size * 0.02f, fill)
+                fill.color = 0xFFE0F2FE.toInt()
+                for (wx in floatArrayOf(-1.25f, -0.55f, 0.15f, 0.85f)) {
+                    canvas.drawRoundRect(RectF(size * wx, -size * 0.64f, size * (wx + 0.42f), -size * 0.26f), 4f, 4f, fill)
+                }
+                fill.color = 0xFF0F172A.toInt()
+                canvas.drawCircle(-size * 1.15f, size * 0.36f, size * 0.22f, fill)
+                canvas.drawCircle(size * 1.15f, size * 0.36f, size * 0.22f, fill)
+            }
+            PropType.CART -> {
+                fill.color = 0xFF92400E.toInt()
+                canvas.drawRoundRect(RectF(-size * 1.05f, -size * 0.22f, size * 1.05f, size * 0.10f), 6f, 6f, fill)
+                canvas.drawRoundRect(RectF(-size * 1.05f, -size * 0.22f, size * 1.05f, size * 0.10f), 6f, 6f, stroke)
+                fill.color = 0xFF1F2937.toInt()
+                canvas.drawCircle(-size * 0.65f, size * 0.34f, size * 0.26f, fill)
+                canvas.drawCircle(size * 0.65f, size * 0.34f, size * 0.26f, fill)
+            }
+            PropType.SANDBAG -> {
+                fill.color = 0xFFC2A378.toInt()
+                canvas.drawOval(RectF(-size * 0.56f, -size * 0.24f, size * 0.56f, size * 0.24f), fill)
+                canvas.drawOval(RectF(-size * 0.56f, -size * 0.24f, size * 0.56f, size * 0.24f), stroke)
+            }
+            PropType.CRATE -> {
+                fill.color = 0xFFB45309.toInt()
+                canvas.drawRect(-size * 0.52f, -size * 0.42f, size * 0.52f, size * 0.42f, fill)
+                canvas.drawRect(-size * 0.52f, -size * 0.42f, size * 0.52f, size * 0.42f, stroke)
+                canvas.drawLine(-size * 0.52f, -size * 0.10f, size * 0.52f, -size * 0.10f, stroke)
+                canvas.drawLine(-size * 0.52f, size * 0.16f, size * 0.52f, size * 0.16f, stroke)
+            }
+            PropType.SCAFFOLD -> {
+                stroke.color = 0xFF78350F.toInt()
+                stroke.strokeWidth = 5f
+                canvas.drawLine(-size * 1.1f, -size * 0.9f, -size * 1.1f, size * 0.8f, stroke)
+                canvas.drawLine(size * 1.1f, -size * 0.9f, size * 1.1f, size * 0.8f, stroke)
+                canvas.drawLine(-size * 1.25f, -size * 0.55f, size * 1.25f, -size * 0.55f, stroke)
+                canvas.drawLine(-size * 1.25f, size * 0.15f, size * 1.25f, size * 0.15f, stroke)
+            }
         }
 
         if (isSelected) {
@@ -1598,18 +2037,18 @@ object StageRenderer {
         stroke: Paint,
         fill: Paint
     ) {
-        // Subtle rule-of-thirds + safe action brackets
-        stroke.color = Color.argb(45, 255, 255, 255)
-        stroke.strokeWidth = 1.5f
+        // Golden-amber rule-of-thirds + safe action viewfinder brackets matching hero banner!
+        stroke.color = Color.argb(85, 255, 179, 0)
+        stroke.strokeWidth = 1.6f
         canvas.drawLine(w / 3f, 0f, w / 3f, h, stroke)
         canvas.drawLine(w * 2f / 3f, 0f, w * 2f / 3f, h, stroke)
         canvas.drawLine(0f, h / 3f, w, h / 3f, stroke)
         canvas.drawLine(0f, h * 2f / 3f, w, h * 2f / 3f, stroke)
 
-        val pad = 18f
-        val len = 24f
-        stroke.color = 0xCCFFB300.toInt()
-        stroke.strokeWidth = 3f
+        val pad = 16f
+        val len = 26f
+        stroke.color = 0xEEFFB300.toInt()
+        stroke.strokeWidth = 3.5f
         // Top-left
         canvas.drawLine(pad, pad, pad + len, pad, stroke)
         canvas.drawLine(pad, pad, pad, pad + len, stroke)
@@ -1623,9 +2062,9 @@ object StageRenderer {
         canvas.drawLine(w - pad, h - pad, w - pad - len, h - pad, stroke)
         canvas.drawLine(w - pad, h - pad, w - pad, h - pad - len, stroke)
 
-        fill.color = 0xCCFFB300.toInt()
-        fill.textSize = 26f
-        canvas.drawText("CAM: $camName", pad + 8f, pad + 34f, fill)
+        fill.color = 0xEEFFB300.toInt()
+        fill.textSize = 24f
+        canvas.drawText("CAM: $camName", pad + 8f, pad + 30f, fill)
     }
 
     private fun blendColor(colorA: Int, colorB: Int, ratio: Float): Int {

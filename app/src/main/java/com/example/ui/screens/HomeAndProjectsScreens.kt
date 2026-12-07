@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MovieCreation
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PlayCircle
@@ -87,15 +88,19 @@ import java.util.Locale
 fun HomeScreen(
     activeProject: AnimationProject?,
     recentProjects: List<AnimationProject>,
+    heroCharacters: List<com.example.domain.model.CartoonCharacter> = emptyList(),
     aiState: AiGeneratorUiState,
     onNavigate: (StudioDestination) -> Unit,
     onOpenProject: (AnimationProject) -> Unit,
     onCreateNewProject: (String, SceneBackground) -> Unit,
     onGenerateAiScene: (String) -> Unit,
-    onApplyReadyStoryTemplate: (ReadyStoryTemplate) -> Unit = {}
+    onApplyReadyStoryTemplate: (ReadyStoryTemplate) -> Unit = {},
+    onOpenCharacterInStudio: (com.example.domain.model.CartoonCharacter) -> Unit = {},
+    voiceListenState: com.example.engine.VoiceListenState = com.example.engine.VoiceListenState(),
+    onOpenVoiceDirector: () -> Unit = {}
 ) {
     var aiPrompt by remember {
-        mutableStateOf("দুই বন্ধু পার্কে হাঁটছে। একজন হাত নেড়ে ডাকছে। আরেকজন থেমে তার দিকে তাকায়। তারা কিছুক্ষণ কথা বলে একসাথে হাসে।")
+        mutableStateOf("একটা চরিত্র আসবে আস্তে আস্তে হাঁটবে পরে আরেকটা চরিত্র আসবে তার মুখোমুখি দাঁড়াবে কথা বলবে উত্তর দিবে একে অপরকে বিদায় দিবে চলে গেল তারপর প্রথম চরিত্রটা যাবে বাড়িতে আরও লোকজন")
     }
     var showNewDialog by remember { mutableStateOf(false) }
 
@@ -104,14 +109,14 @@ fun HomeScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Hero Banner
+        // Hero Banner with Signature Golden Viewfinder Corners
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(195.dp)
+                    .height(205.dp)
                     .clip(RoundedCornerShape(20.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp))
+                    .border(1.5.dp, StudioCyan.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_studio_hero),
@@ -124,10 +129,35 @@ fun HomeScreen(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, StudioObsidian.copy(alpha = 0.92f))
+                                listOf(Color(0x22080E18), StudioObsidian.copy(alpha = 0.90f))
                             )
                         )
                 )
+                // Signature Golden Camera Bracket Accents
+                androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                    val p = 10.dp.toPx()
+                    val arm = 18.dp.toPx()
+                    val w = 2.2.dp.toPx()
+                    drawLine(StudioAmber, androidx.compose.ui.geometry.Offset(p, p), androidx.compose.ui.geometry.Offset(p + arm, p), w)
+                    drawLine(StudioAmber, androidx.compose.ui.geometry.Offset(p, p), androidx.compose.ui.geometry.Offset(p, p + arm), w)
+                    drawLine(StudioAmber, androidx.compose.ui.geometry.Offset(size.width - p, p), androidx.compose.ui.geometry.Offset(size.width - p - arm, p), w)
+                    drawLine(StudioAmber, androidx.compose.ui.geometry.Offset(size.width - p, p), androidx.compose.ui.geometry.Offset(size.width - p, p + arm), w)
+                }
+                Surface(
+                    color = Color(0xCC0A101B),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(14.dp)
+                        .border(1.dp, StudioAmber.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                ) {
+                    Text(
+                        text = "RIG + 2D STUDIO",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = StudioAmber,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -161,6 +191,69 @@ fun HomeScreen(
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("নতুন প্রজেক্ট")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Hero Banner Character Cast Live Preview Row
+        if (heroCharacters.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("হিরো কার্টুন চরিত্রসমূহ", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "ব্যানারের স্টাইলে লাইভ রিগ ও সেল-শেডেড ক্যারেক্টার",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(onClick = { onNavigate(StudioDestination.CHARACTER_STUDIO) }) {
+                        Text("সব চরিত্র", color = StudioCyan)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(heroCharacters.take(8), key = { it.id }) { ch ->
+                        Card(
+                            onClick = { onOpenCharacterInStudio(ch) },
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .width(114.dp)
+                                .border(1.dp, StudioCyan.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                com.example.ui.components.CartoonAvatarThumb(
+                                    character = ch,
+                                    showRig = ch.id == "char_leo" || ch.id == "char_nova",
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(78.dp)
+                                )
+                                Text(
+                                    text = ch.name.substringBefore(" ("),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = ch.style.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = StudioAmber,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -212,7 +305,7 @@ fun HomeScreen(
                 Column {
                     Text("রেডিমেট কার্টুন টেমপ্লেট", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "১ ট্যাপেই তৈরি দৃশ্য, সংলাপ ও ক্যামেরা চালু করুন",
+                        "১ ট্যাপেই তৈরি দৃশ্য, অ্যাকশন ও ক্যামেরা চালু করুন",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -293,20 +386,40 @@ fun HomeScreen(
                 shape = RoundedCornerShape(18.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = StudioViolet)
-                        Spacer(Modifier.width(8.dp))
-                        Text("গল্প থেকে অটো-দৃশ্য তৈরি", style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = StudioCyan)
+                            Spacer(Modifier.width(8.dp))
+                            Text("স্মার্ট ভয়েস ও AI গল্প ডিরেক্টর", style = MaterialTheme.typography.titleMedium)
+                        }
+                        FilledTonalButton(
+                            onClick = onOpenVoiceDirector,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.testTag("home_voice_director_btn")
+                        ) {
+                            Icon(
+                                Icons.Default.Mic,
+                                contentDescription = "ভয়েস কন্ট্রোল",
+                                tint = if (voiceListenState.isListening) StudioCoral else StudioCyan,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("ভয়েস মোড")
+                        }
                     }
                     Surface(
-                        color = StudioAmber.copy(alpha = 0.14f),
+                        color = StudioCyan.copy(alpha = 0.12f),
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Info, contentDescription = null, tint = StudioAmber, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Info, contentDescription = null, tint = StudioCyan, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "ক্লাউড Gemini AI-এর জন্য Firebase সেটআপ প্রয়োজন (বাতিল)। অফলাইন স্মার্ট নিয়মে এডিটযোগ্য নমুনা দৃশ্য তৈরি হবে।",
+                                text = "সম্পূর্ণ অফলাইন নিজস্ব AI সিস্টেম (কোনো API লাগবে না) — মুখে বলুন বা গল্প লিখুন, কয়টি চরিত্র, কেমন পোশাক ও কী দৃশ্য সব নিজেই ভিডিও বানিয়ে দেবে।",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -315,7 +428,7 @@ fun HomeScreen(
                     OutlinedTextField(
                         value = aiPrompt,
                         onValueChange = { aiPrompt = it },
-                        label = { Text("আপনার দৃশ্য ও চরিত্রের কাজ লিখুন") },
+                        label = { Text("আপনার পুরো গল্প, চরিত্রের লুক ও অ্যাকশন লিখুন") },
                         minLines = 2,
                         maxLines = 4,
                         modifier = Modifier
@@ -324,9 +437,9 @@ fun HomeScreen(
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val samples = listOf(
-                            "দুই বন্ধু পার্কে হাঁটছে, হাত নাড়ছে এবং হাসছে",
-                            "রাতের শহরে স্পটলাইটের নিচে নাচছে হিরো",
-                            "রান্নাঘরে বসে খাবার খাচ্ছে চরিত্র"
+                            "একটা চরিত্র আসবে আস্তে আস্তে হাঁটবে পরে আরেকটা চরিত্র আসবে তার মুখোমুখি দাঁড়াবে কথা বলবে উত্তর দিবে একে অপরকে বিদায় দিবে চলে গেল তারপর প্রথম চরিত্রটা যাবে বাড়িতে আরও লোকজন",
+                            "নীল পাঞ্জাবি, সাদা টুপি ও চশমা পরা একজন বৃদ্ধ দাদু গ্রামের চায়ের দোকানে আসবে। লাল শাড়ি পরা মায়া চা দিবে।",
+                            "সকালে আরিফ সাইকেল চালিয়ে স্কুলে যাবে, বৃষ্টি শুরু হলো, বন্ধুরা হাততালি দিলো।"
                         )
                         items(samples) { sample ->
                             SuggestionChip(
@@ -340,18 +453,18 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("এডিটযোগ্য দৃশ্য, ক্লিপ ও ক্যামেরা তৈরি হবে", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("একাধিক দৃশ্য, চরিত্র ও ক্যামেরা তৈরি হবে", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Button(
                             onClick = { onGenerateAiScene(aiPrompt) },
                             enabled = aiState !is AiGeneratorUiState.Generating && aiPrompt.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(containerColor = StudioViolet, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(containerColor = StudioCyan, contentColor = StudioObsidian),
                             modifier = Modifier.testTag("ai_generate_button")
                         ) {
                             if (aiState is AiGeneratorUiState.Generating) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = StudioObsidian)
                                 Spacer(Modifier.width(6.dp))
                             }
-                            Text("দৃশ্য তৈরি করুন")
+                            Text("ভিডিও তৈরি করুন")
                         }
                     }
                     if (aiState is AiGeneratorUiState.Ready) {

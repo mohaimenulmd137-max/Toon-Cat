@@ -178,20 +178,33 @@ object AnimationEvaluator {
         )?.let { name -> Viseme.entries.find { it.name == name } }
 
         val audioViseme = LipSyncEngine.evaluateViseme(inst.id, timeMs, scene.audioClips)
-        val viseme = visemeKf ?: audioViseme
+        val silentTalkViseme = if (activeMotion?.preset == MotionPreset.TALK_SILENT ||
+            activeMotion?.preset == MotionPreset.TALK_ON_PHONE
+        ) {
+            val cycle = ((timeMs / 135L) % 6L).toInt()
+            when (cycle) {
+                0 -> Viseme.AH
+                1 -> Viseme.EE
+                2 -> Viseme.OO
+                3 -> Viseme.L_N
+                4 -> Viseme.MM
+                else -> Viseme.AH
+            }
+        } else null
+        val viseme = visemeKf ?: if (audioViseme != Viseme.REST) audioViseme else (silentTalkViseme ?: Viseme.REST)
         val isTalking = viseme != Viseme.REST
 
-        // Lifelike talking head nod & gentle hand gestures whenever talking (dialogue or external voice)
+        // Lifelike talking head nod & gentle hand gestures whenever talking (silent lip-motion or audio)
         if (isTalking) {
             val headAmp = if (activeMotion == null || activeMotion.preset in setOf(
-                    MotionPreset.STAND, MotionPreset.SIT, MotionPreset.SIT_FLOOR, MotionPreset.TALK_ON_PHONE
+                    MotionPreset.STAND, MotionPreset.SIT, MotionPreset.SIT_FLOOR, MotionPreset.TALK_ON_PHONE, MotionPreset.TALK_SILENT
                 )
             ) 3.4f else 1.8f
             val talkBob = sin(timeMs * 0.012f) * headAmp + cos(timeMs * 0.0045f) * (headAmp * 0.5f)
             basePose = basePose.withJointAngle(RigJoint.HEAD, basePose.angleOf(RigJoint.HEAD) + talkBob)
 
             if (activeMotion == null || activeMotion.preset in setOf(
-                    MotionPreset.STAND, MotionPreset.SIT, MotionPreset.SIT_FLOOR
+                    MotionPreset.STAND, MotionPreset.SIT, MotionPreset.SIT_FLOOR, MotionPreset.TALK_SILENT
                 )
             ) {
                 val talkGesture = sin(timeMs * 0.0055f) * 14f
@@ -246,8 +259,12 @@ object AnimationEvaluator {
                     it.characterInstanceId == host.instance.id && timeMs in it.startTimeMs..it.endTimeMs
                 }
                 when {
-                    prop.attachJoint == RigJoint.HIP || prop.type == PropType.VEHICLE || prop.type == PropType.RICKSHAW || prop.type == PropType.BICYCLE -> {
-                        // Vehicle/Rickshaw moves smoothly under the seated character
+                    prop.attachJoint == RigJoint.HIP ||
+                        prop.type == PropType.VEHICLE ||
+                        prop.type == PropType.RICKSHAW ||
+                        prop.type == PropType.BICYCLE ||
+                        prop.type == PropType.MOTORBIKE -> {
+                        // Vehicle/Rickshaw/Bike moves smoothly under the seated character
                         px = host.x
                         py = host.y + 0.01f * host.scale
                         pRot += host.rotationDeg * 0.25f
@@ -305,18 +322,20 @@ object AnimationEvaluator {
             val sceneChar = scene.characters.find { it.id == charId }
             val tx = evalChar?.x ?: sceneChar?.x ?: return null
             val ty = evalChar?.y ?: sceneChar?.y ?: return null
-            return Triple(
-                (tx - 0.5f).coerceIn(-0.55f, 0.55f),
-                (ty - 0.66f).coerceIn(-0.55f, 0.55f),
-                fallbackZoom
+            return clampCameraToBounds(
+                panX = tx - 0.5f,
+                panY = ty - 0.66f,
+                zoom = fallbackZoom,
+                rotationDeg = rot
             )
         }
 
         // Base follow character if no cut overrides it
         if (activeCut?.targetCharacterId == null && camNode.followCharacterId != null) {
-            targetPoseForChar(camNode.followCharacterId, zoom)?.let { (tx, ty, _) ->
+            targetPoseForChar(camNode.followCharacterId, zoom)?.let { (tx, ty, tz) ->
                 panX = tx
                 panY = ty
+                zoom = tz
             }
         }
 
@@ -341,7 +360,7 @@ object AnimationEvaluator {
                         }
                         val prevPose = prevCut?.targetCharacterId?.let { prevId ->
                             targetPoseForChar(prevId, prevCut.targetZoom ?: zoom)
-                        } ?: Triple(panX, panY, zoom)
+                        } ?: clampCameraToBounds(panX, panY, zoom, rot)
                         val transMs = minOf(750L, (activeCut.endTimeMs - activeCut.startTimeMs).coerceAtLeast(250L))
                         val transRaw = ((timeMs - activeCut.startTimeMs).toFloat() / transMs).coerceIn(0f, 1f)
                         val e = applyEasing(transRaw, activeCut.easing)
@@ -357,17 +376,17 @@ object AnimationEvaluator {
             }
 
             when (activeCut.motionType) {
-                CameraMotionType.PAN -> if (cutTargetId == null) panX += (t - 0.5f) * 0.24f
+                CameraMotionType.PAN -> if (cutTargetId == null) panX += (t - 0.5f) * 0.20f
                 CameraMotionType.TILT -> {
-                    panY += (0.5f - t) * 0.16f
+                    panY += (0.5f - t) * 0.14f
                     tilt += (t - 0.5f) * 8f
                 }
                 CameraMotionType.ZOOM_IN, CameraMotionType.DOLLY -> if (cutTargetId == null) zoom *= (1f + t * 0.35f)
-                CameraMotionType.ZOOM_OUT -> zoom *= (1.35f - t * 0.35f)
-                CameraMotionType.TRUCK -> panX += (t - 0.5f) * 0.30f
+                CameraMotionType.ZOOM_OUT -> zoom = maxOf(1.0f, zoom * (1.35f - t * 0.35f))
+                CameraMotionType.TRUCK -> panX += (t - 0.5f) * 0.24f
                 CameraMotionType.ORBIT -> {
-                    panX += sin(t * PI).toFloat() * 0.14f
-                    rot += sin(t * 2f * PI).toFloat() * 3.5f
+                    panX += sin(t * PI).toFloat() * 0.12f
+                    rot += sin(t * 2f * PI).toFloat() * 3.0f
                 }
                 CameraMotionType.FOLLOW, CameraMotionType.TRACKING -> {
                     val targetId = cutTargetId ?: camNode.followCharacterId
@@ -375,19 +394,22 @@ object AnimationEvaluator {
                         evalChars.find { it.instance.id == id }
                     } ?: evalChars.firstOrNull()
                     if (followTarget != null) {
-                        panX = (followTarget.x - 0.5f).coerceIn(-0.55f, 0.55f)
-                        panY = (followTarget.y - 0.66f).coerceIn(-0.55f, 0.55f)
+                        panX = followTarget.x - 0.5f
+                        panY = followTarget.y - 0.66f
                     }
                 }
                 CameraMotionType.SHAKE -> {
                     val decay = 1f - t * 0.4f
-                    panX += sin(timeMs * 0.08f) * 0.025f * decay
-                    panY += cos(timeMs * 0.095f) * 0.022f * decay
-                    rot += sin(timeMs * 0.07f) * 2.5f * decay
+                    panX += sin(timeMs * 0.08f) * 0.020f * decay
+                    panY += cos(timeMs * 0.095f) * 0.018f * decay
+                    rot += sin(timeMs * 0.07f) * 2.2f * decay
                 }
                 CameraMotionType.SMOOTH_TRANSITION, CameraMotionType.STATIC -> Unit
             }
         }
+
+        val clampedRot = rot.coerceIn(-35f, 35f)
+        val (safePanX, safePanY, safeZoom) = clampCameraToBounds(panX, panY, zoom, clampedRot)
 
         val focusedCharName = activeCut?.targetCharacterId?.let { id ->
             scene.characters.find { it.id == id }?.name
@@ -395,12 +417,33 @@ object AnimationEvaluator {
         val activeName = if (focusedCharName != null) "${camNode.name} → $focusedCharName" else camNode.name
 
         return EvaluatedCamera(
-            panX = panX.coerceIn(-0.6f, 0.6f),
-            panY = panY.coerceIn(-0.6f, 0.6f),
-            zoom = zoom.coerceIn(0.55f, 3.0f),
-            rotationDeg = rot.coerceIn(-35f, 35f),
+            panX = safePanX,
+            panY = safePanY,
+            zoom = safeZoom,
+            rotationDeg = clampedRot,
             tiltDeg = tilt.coerceIn(-30f, 30f),
             activeCameraName = activeName
+        )
+    }
+
+    /**
+     * Ensures the visible camera rectangle always stays strictly inside the stage bounds [0..1] x [0..1],
+     * even when zoomed, panned, or slightly rotated.
+     */
+    fun clampCameraToBounds(
+        panX: Float,
+        panY: Float,
+        zoom: Float,
+        rotationDeg: Float = 0f
+    ): Triple<Float, Float, Float> {
+        val rad = abs(rotationDeg.coerceIn(-35f, 35f)) * (PI / 180.0)
+        val rotFactor = (cos(rad) + sin(rad)).toFloat().coerceAtLeast(1.0f)
+        val safeZoom = zoom.coerceIn(rotFactor.coerceAtLeast(1.0f), 2.8f)
+        val maxPan = (0.5f - (0.5f * rotFactor) / safeZoom).coerceAtLeast(0f)
+        return Triple(
+            panX.coerceIn(-maxPan, maxPan),
+            panY.coerceIn(-maxPan, maxPan),
+            safeZoom
         )
     }
 
@@ -979,18 +1022,188 @@ object AnimationEvaluator {
                     )
                 )
             }
+            MotionPreset.TALK_SILENT -> {
+                val nod = sin(elapsedSec * 4.5f) * 4f
+                val gL = sin(elapsedSec * 3.4f) * 16f
+                val gR = cos(elapsedSec * 4.0f) * 18f
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.HEAD to nod,
+                        RigJoint.CHEST to sin(elapsedSec * 2.5f) * 2.2f,
+                        RigJoint.UPPER_ARM_L to (22f + gL),
+                        RigJoint.LOWER_ARM_L to (-36f - abs(gL) * 0.8f),
+                        RigJoint.UPPER_ARM_R to (-24f + gR),
+                        RigJoint.LOWER_ARM_R to (-34f - abs(gR) * 0.7f)
+                    )
+                )
+            }
+            MotionPreset.SLIDE -> {
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.TORSO to -40f,
+                        RigJoint.HEAD to 16f,
+                        RigJoint.UPPER_LEG_L to 72f,
+                        RigJoint.LOWER_LEG_L to -14f,
+                        RigJoint.UPPER_LEG_R to -18f,
+                        RigJoint.LOWER_LEG_R to -82f,
+                        RigJoint.UPPER_ARM_L to -55f,
+                        RigJoint.UPPER_ARM_R to 48f
+                    ).copy(hipOffsetY = 0.20f * inten),
+                    deltaX = progress * 0.28f * dir * clip.speed,
+                    overrideFacing = dir > 0
+                )
+            }
+            MotionPreset.SOMERSAULT -> {
+                val arc = abs(sin(progress * PI.toFloat()))
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.TORSO to 28f,
+                        RigJoint.HEAD to 18f,
+                        RigJoint.UPPER_LEG_L to 92f,
+                        RigJoint.LOWER_LEG_L to -115f,
+                        RigJoint.UPPER_LEG_R to 92f,
+                        RigJoint.LOWER_LEG_R to -115f,
+                        RigJoint.UPPER_ARM_L to -68f,
+                        RigJoint.LOWER_ARM_L to -85f,
+                        RigJoint.UPPER_ARM_R to 68f,
+                        RigJoint.LOWER_ARM_R to 85f
+                    ),
+                    deltaX = progress * 0.20f * dir * clip.speed,
+                    deltaY = -arc * 0.22f * inten,
+                    deltaRot = progress * 360f * dir,
+                    overrideFacing = dir > 0
+                )
+            }
+            MotionPreset.HANG_ROD -> {
+                val swing = sin(elapsedSec * 4.8f) * 14f
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.UPPER_ARM_L to -168f,
+                        RigJoint.LOWER_ARM_L to -8f,
+                        RigJoint.UPPER_ARM_R to 168f,
+                        RigJoint.LOWER_ARM_R to 8f,
+                        RigJoint.TORSO to swing * 0.6f,
+                        RigJoint.UPPER_LEG_L to (24f + swing),
+                        RigJoint.LOWER_LEG_L to -32f,
+                        RigJoint.UPPER_LEG_R to (18f + swing),
+                        RigJoint.LOWER_LEG_R to -26f,
+                        RigJoint.HEAD to -8f
+                    ),
+                    deltaY = -0.14f * inten
+                )
+            }
+            MotionPreset.RIDE_BIKE -> {
+                val pedal = sin(elapsedSec * 9f) * 32f
+                val bump = abs(sin(elapsedSec * 9f)) * 0.008f
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.TORSO to 18f,
+                        RigJoint.HEAD to -10f,
+                        RigJoint.UPPER_ARM_L to -64f,
+                        RigJoint.LOWER_ARM_L to -20f,
+                        RigJoint.UPPER_ARM_R to -64f,
+                        RigJoint.LOWER_ARM_R to -20f,
+                        RigJoint.UPPER_LEG_L to (72f + pedal),
+                        RigJoint.LOWER_LEG_L to (-68f - pedal * 0.5f),
+                        RigJoint.UPPER_LEG_R to (72f - pedal),
+                        RigJoint.LOWER_LEG_R to (-68f + pedal * 0.5f)
+                    ).copy(hipOffsetY = 0.07f - bump),
+                    deltaX = progress * 0.34f * dir * clip.speed,
+                    overrideFacing = dir > 0
+                )
+            }
+            MotionPreset.DODGE -> {
+                val sway = sin(progress * PI.toFloat() * 2f)
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.TORSO to 26f * sway,
+                        RigJoint.HEAD to -12f * sway,
+                        RigJoint.UPPER_ARM_L to -48f,
+                        RigJoint.LOWER_ARM_L to -75f,
+                        RigJoint.UPPER_ARM_R to 48f,
+                        RigJoint.LOWER_ARM_R to 75f,
+                        RigJoint.UPPER_LEG_L to 24f,
+                        RigJoint.LOWER_LEG_L to -38f
+                    ).copy(hipOffsetY = 0.08f * abs(sway)),
+                    deltaX = sin(progress * PI.toFloat()) * 0.10f * dir
+                )
+            }
+            MotionPreset.SNATCH -> {
+                val reach = sin(progress * PI.toFloat())
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.TORSO to 24f * reach,
+                        RigJoint.UPPER_ARM_R to (-95f * reach),
+                        RigJoint.LOWER_ARM_R to (-15f * reach),
+                        RigJoint.UPPER_ARM_L to 35f * reach,
+                        RigJoint.UPPER_LEG_L to -32f * reach,
+                        RigJoint.UPPER_LEG_R to 38f * reach
+                    ),
+                    deltaX = progress * 0.24f * dir * clip.speed,
+                    overrideFacing = dir > 0
+                )
+            }
+            MotionPreset.ROLL_PUSH -> {
+                val step = sin(elapsedSec * 6f) * 26f
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.TORSO to 32f,
+                        RigJoint.HEAD to -14f,
+                        RigJoint.UPPER_ARM_L to -88f,
+                        RigJoint.LOWER_ARM_L to -12f,
+                        RigJoint.UPPER_ARM_R to -88f,
+                        RigJoint.LOWER_ARM_R to -12f,
+                        RigJoint.UPPER_LEG_L to step,
+                        RigJoint.UPPER_LEG_R to -step
+                    ),
+                    deltaX = progress * 0.16f * dir * clip.speed,
+                    overrideFacing = dir > 0
+                )
+            }
+            MotionPreset.CREEP_GAP -> {
+                val step = sin(elapsedSec * 7f) * 22f
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.TORSO to 22f,
+                        RigJoint.HEAD to -8f,
+                        RigJoint.UPPER_ARM_L to 28f,
+                        RigJoint.LOWER_ARM_L to -68f,
+                        RigJoint.UPPER_ARM_R to -28f,
+                        RigJoint.LOWER_ARM_R to 68f,
+                        RigJoint.UPPER_LEG_L to (30f + step),
+                        RigJoint.LOWER_LEG_L to -52f,
+                        RigJoint.UPPER_LEG_R to (30f - step),
+                        RigJoint.LOWER_LEG_R to -52f
+                    ).copy(hipOffsetY = 0.13f * inten),
+                    deltaX = progress * 0.22f * dir * clip.speed,
+                    overrideFacing = dir > 0
+                )
+            }
+            MotionPreset.PANT_SMILE -> {
+                val pant = abs(sin(elapsedSec * 9f))
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.TORSO to (14f + pant * 5f),
+                        RigJoint.HEAD to (-6f + pant * 4f),
+                        RigJoint.UPPER_ARM_L to 24f,
+                        RigJoint.LOWER_ARM_L to -42f,
+                        RigJoint.UPPER_ARM_R to -24f,
+                        RigJoint.LOWER_ARM_R to 42f
+                    ).copy(hipOffsetY = pant * 0.015f)
+                )
+            }
         }
     }
 
     private fun motionImpliedExpression(preset: MotionPreset?): FacialExpression? = when (preset) {
-        MotionPreset.EMOTION_HAPPY, MotionPreset.HAPPY_DANCE, MotionPreset.EMOTION_EXCITED -> FacialExpression.LAUGH
+        MotionPreset.EMOTION_HAPPY, MotionPreset.HAPPY_DANCE, MotionPreset.EMOTION_EXCITED, MotionPreset.PANT_SMILE -> FacialExpression.LAUGH
         MotionPreset.EMOTION_SAD -> FacialExpression.SAD
         MotionPreset.EMOTION_ANGRY -> FacialExpression.ANGRY
         MotionPreset.EMOTION_SCARED -> FacialExpression.SHOCKED
         MotionPreset.EMOTION_SURPRISED -> FacialExpression.SURPRISED
         MotionPreset.EMOTION_CONFUSED -> FacialExpression.CONFUSED
         MotionPreset.EMOTION_SHY -> FacialExpression.SHY
-        MotionPreset.WAVE, MotionPreset.CLAP -> FacialExpression.SMILE
+        MotionPreset.WAVE, MotionPreset.CLAP, MotionPreset.TALK_SILENT -> FacialExpression.SMILE
         else -> null
     }
 

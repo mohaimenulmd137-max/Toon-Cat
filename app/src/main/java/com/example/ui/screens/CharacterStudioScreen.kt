@@ -148,6 +148,7 @@ fun CharacterStudioScreen(
     var previewFacingRight by remember { mutableStateOf(true) }
     var previewViewAngle by remember { mutableStateOf(CharacterViewAngle.THREE_QUARTER) }
     var previewExpression by remember(active.id) { mutableStateOf(active.face.defaultExpression) }
+    var showPreviewRig by remember { mutableStateOf(false) }
     val tabs = listOf("লাইব্রেরি", "মুখমণ্ডল", "চুল", "শরীর", "পোশাক")
 
     fun editDraft(transform: (CartoonCharacter) -> CartoonCharacter) {
@@ -162,11 +163,11 @@ fun CharacterStudioScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Live Character Turntable Preview Stage
+        // Live Character Turntable Preview Stage with Golden Viewfinder + Neon Cyan Rig Option
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(220.dp)
+                .height(225.dp)
                 .background(Brush.verticalGradient(listOf(StudioDeepSlate, StudioObsidian)))
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -199,13 +200,25 @@ fun CharacterStudioScreen(
                         evalChar = eval,
                         character = draftChar,
                         isSelected = false,
-                        showRig = false,
+                        showRig = showPreviewRig,
                         selectedJoint = null,
                         fillPaint = fill,
                         strokePaint = stroke,
                         customSpriteBitmap = customCharacterBitmaps[draftChar.id]
                     )
                 }
+                // Golden viewfinder L-brackets
+                val pad = 8.dp.toPx()
+                val arm = 16.dp.toPx()
+                val bw = 2.dp.toPx()
+                drawLine(StudioAmber, androidx.compose.ui.geometry.Offset(pad, pad), androidx.compose.ui.geometry.Offset(pad + arm, pad), bw)
+                drawLine(StudioAmber, androidx.compose.ui.geometry.Offset(pad, pad), androidx.compose.ui.geometry.Offset(pad, pad + arm), bw)
+                drawLine(StudioAmber, androidx.compose.ui.geometry.Offset(size.width - pad, pad), androidx.compose.ui.geometry.Offset(size.width - pad - arm, pad), bw)
+                drawLine(StudioAmber, androidx.compose.ui.geometry.Offset(size.width - pad, pad), androidx.compose.ui.geometry.Offset(size.width - pad, pad + arm), bw)
+                drawLine(StudioAmber, androidx.compose.ui.geometry.Offset(pad, size.height - pad), androidx.compose.ui.geometry.Offset(pad + arm, size.height - pad), bw)
+                drawLine(StudioAmber, androidx.compose.ui.geometry.Offset(pad, size.height - pad), androidx.compose.ui.geometry.Offset(pad, size.height - pad - arm), bw)
+                drawLine(StudioAmber, androidx.compose.ui.geometry.Offset(size.width - pad, size.height - pad), androidx.compose.ui.geometry.Offset(size.width - pad - arm, size.height - pad), bw)
+                drawLine(StudioAmber, androidx.compose.ui.geometry.Offset(size.width - pad, size.height - pad), androidx.compose.ui.geometry.Offset(size.width - pad, size.height - pad - arm), bw)
             }
 
             // Live Preview Badge & Status
@@ -244,8 +257,14 @@ fun CharacterStudioScreen(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                FilterChip(
+                    selected = showPreviewRig,
+                    onClick = { showPreviewRig = !showPreviewRig },
+                    label = { Text("রিগ", style = MaterialTheme.typography.labelSmall) }
+                )
                 IconButton(onClick = { previewFacingRight = !previewFacingRight }) {
                     Icon(Icons.Default.Flip, contentDescription = "দিক ঘোরান", tint = Color.White)
                 }
@@ -381,17 +400,31 @@ fun CharacterStudioScreen(
                                         hasPendingEdits = false
                                         onSelectCharacter(ch)
                                     },
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(14.dp),
                                     color = if (isSel) StudioCyan.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceContainer,
-                                    modifier = Modifier.border(
-                                        1.dp,
-                                        if (isSel) StudioCyan else MaterialTheme.colorScheme.outline,
-                                        RoundedCornerShape(12.dp)
-                                    )
+                                    modifier = Modifier
+                                        .width(126.dp)
+                                        .border(
+                                            1.5.dp,
+                                            if (isSel) StudioCyan else MaterialTheme.colorScheme.outline,
+                                            RoundedCornerShape(14.dp)
+                                        )
                                 ) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
-                                        Text(ch.name, style = MaterialTheme.typography.titleSmall)
-                                        Text(ch.style.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Column(
+                                        modifier = Modifier.padding(8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        com.example.ui.components.CartoonAvatarThumb(
+                                            character = ch,
+                                            customBitmap = customCharacterBitmaps[ch.id],
+                                            showRig = isSel && showPreviewRig,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(68.dp)
+                                        )
+                                        Text(ch.name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                        Text(ch.style.label, style = MaterialTheme.typography.labelSmall, color = StudioAmber, maxLines = 1)
                                     }
                                 }
                             }

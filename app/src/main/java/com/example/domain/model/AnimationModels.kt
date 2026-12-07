@@ -32,6 +32,12 @@ enum class MotionPreset(
     LIE_DOWN("শুয়ে পড়া / বিশ্রাম", MotionCategory.MOVEMENT, 2200L, false),
     STAND("দাঁড়িয়ে থাকা", MotionCategory.MOVEMENT, 2000L, false),
     CRAWL("হামাগুড়ি দেওয়া", MotionCategory.MOVEMENT, 2400L, true),
+    SLIDE("স্লাইড / পিছলে যাওয়া", MotionCategory.MOVEMENT, 1400L, true),
+    SOMERSAULT("ডিগবাজি / উল্টো লাফ", MotionCategory.MOVEMENT, 1300L, true),
+    HANG_ROD("রডে / কার্নিশে ঝোলা", MotionCategory.MOVEMENT, 2200L, false),
+    RIDE_BIKE("সাইকেল / বাইক চালানো", MotionCategory.MOVEMENT, 3000L, false),
+    DODGE("ডানে-বামে সরে ফাঁকি", MotionCategory.MOVEMENT, 1200L, true),
+    CREEP_GAP("ফাঁক গলে ঢোকা", MotionCategory.MOVEMENT, 2000L, true),
 
     // Upper Body
     WAVE("হাত নেড়ে ডাকা", MotionCategory.UPPER_BODY, 1800L),
@@ -46,6 +52,7 @@ enum class MotionPreset(
     CARRY("জিনিস বহন করা", MotionCategory.UPPER_BODY, 2400L),
 
     // Actions (Human Realistic Daily Life)
+    TALK_SILENT("নীরবে কথা বলা (ঠোঁট নড়া)", MotionCategory.ACTIONS, 2600L),
     TALK_ON_PHONE("মোবাইলে কথা বলা", MotionCategory.ACTIONS, 2600L),
     DRIVE_CAR("গাড়ি চালানো", MotionCategory.MOVEMENT, 3000L, false),
     RIDE_RICKSHAW("রিকশা চালানো", MotionCategory.MOVEMENT, 3000L, false),
@@ -56,6 +63,8 @@ enum class MotionPreset(
     PUT_DOWN("নামিয়ে রাখা", MotionCategory.ACTIONS, 1500L),
     GIVE_OBJECT("জিনিস দেওয়া", MotionCategory.ACTIONS, 1800L),
     RECEIVE_OBJECT("জিনিস নেওয়া", MotionCategory.ACTIONS, 1800L),
+    SNATCH("ছোঁ মেরে নেওয়া", MotionCategory.ACTIONS, 1200L),
+    ROLL_PUSH("গড়িয়ে ধাক্কা দেওয়া", MotionCategory.ACTIONS, 1800L),
     OPEN_DOOR("দরজা খোলা", MotionCategory.ACTIONS, 1600L),
     CLOSE_DOOR("দরজা বন্ধ করা", MotionCategory.ACTIONS, 1600L),
     THROW("ছুড়ে মারা", MotionCategory.ACTIONS, 1200L),
@@ -75,7 +84,8 @@ enum class MotionPreset(
     EMOTION_SURPRISED("অবাক হয়ে চমকানো", MotionCategory.EMOTION, 1400L),
     EMOTION_EXCITED("উল্লাসে চিৎকার", MotionCategory.EMOTION, 1800L),
     EMOTION_CONFUSED("বিভ্রান্ত হয়ে মাথা হেলানো", MotionCategory.EMOTION, 1800L),
-    EMOTION_SHY("লজ্জায় সঙ্কোচ", MotionCategory.EMOTION, 2000L)
+    EMOTION_SHY("লজ্জায় সঙ্কোচ", MotionCategory.EMOTION, 2000L),
+    PANT_SMILE("হাঁপাতে হাঁপাতে হাসা", MotionCategory.EMOTION, 2200L)
 }
 
 enum class FacialExpression(val label: String) {

@@ -342,3 +342,68 @@ fun formatTimecode(ms: Long, fps: Int): String {
     val frames = ((safeMs % 1000L) * fps.coerceAtLeast(1) / 1000L)
     return "%02d:%02d.%02d".format(mins, secs, frames)
 }
+
+@Composable
+fun CartoonAvatarThumb(
+    character: CartoonCharacter,
+    customBitmap: Bitmap? = null,
+    showRig: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Color(0xFF15243A), Color(0xFF0A101B))
+                )
+            )
+            .border(1.dp, StudioCyan.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.FILL
+            }
+            val stroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeJoin = android.graphics.Paint.Join.ROUND
+            }
+            val eval = com.example.engine.EvaluatedCharacter(
+                instance = com.example.domain.model.SceneCharacterInstance(
+                    id = "thumb_${character.id}",
+                    characterId = character.id,
+                    name = character.name
+                ),
+                x = 0.5f,
+                y = 1.46f,
+                scale = 2.65f,
+                rotationDeg = 0f,
+                facingRight = true,
+                viewAngle = com.example.domain.model.CharacterViewAngle.THREE_QUARTER,
+                pose = com.example.domain.model.CharacterPose(),
+                expression = character.face.defaultExpression,
+                eyeDirection = com.example.domain.model.EyeDirection.CENTER,
+                eyeBlinkAmount = 0f,
+                viseme = com.example.domain.model.Viseme.REST,
+                isTalking = false
+            )
+            drawIntoCanvas { canvas ->
+                StageRenderer.drawCharacterOnStage(
+                    canvas = canvas.nativeCanvas,
+                    stageW = size.width,
+                    stageH = size.height,
+                    evalChar = eval,
+                    character = character,
+                    isSelected = false,
+                    showRig = showRig,
+                    selectedJoint = null,
+                    fillPaint = fill,
+                    strokePaint = stroke,
+                    customSpriteBitmap = customBitmap
+                )
+            }
+        }
+    }
+}
+

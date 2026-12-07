@@ -61,8 +61,14 @@ import com.example.engine.ProceduralSoundSynthesizer
 import com.example.engine.ProceduralVoice
 import com.example.engine.ReadyStoryTemplate
 import com.example.engine.RigSolver
+import com.example.engine.SmartVoiceDirectorEngine
 import com.example.engine.SoundLibraryCatalog
 import com.example.engine.VideoExportEngine
+import com.example.engine.VoiceControlAction
+import com.example.engine.VoiceDirectorMode
+import com.example.engine.VoiceListenState
+import com.example.engine.VoiceRecognitionController
+import com.example.ui.components.VoiceDirectorReport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -206,6 +212,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val _aiState = MutableStateFlow<AiGeneratorUiState>(AiGeneratorUiState.Idle)
     val aiState: StateFlow<AiGeneratorUiState> = _aiState.asStateFlow()
 
+    private val voiceController = VoiceRecognitionController(application) { spoken ->
+        executeVoiceDirectorInput(spoken, autoPlayStory = true)
+    }
+    val voiceListenState: StateFlow<VoiceListenState> = voiceController.state
+
+    private val _voiceDirectorMode = MutableStateFlow(VoiceDirectorMode.AUTO_SMART)
+    val voiceDirectorMode: StateFlow<VoiceDirectorMode> = _voiceDirectorMode.asStateFlow()
+
+    private val _lastDirectorReport = MutableStateFlow<VoiceDirectorReport?>(null)
+    val lastDirectorReport: StateFlow<VoiceDirectorReport?> = _lastDirectorReport.asStateFlow()
+
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
@@ -266,6 +283,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     override fun onCleared() {
         super.onCleared()
         audioEngine.release()
+        voiceController.release()
     }
 
     fun navigateTo(dest: StudioDestination) {
@@ -632,60 +650,110 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         showNotice("\"${template.title}\" থেকে নতুন দৃশ্য যোগ হয়েছে")
     }
 
-    fun applyEasyStoryToActiveScene(
+    fun applyEasySceneEnvironment(
         background: SceneBackground,
         lighting: LightingMood,
         weather: WeatherType,
-        autoCameraOnSpeakers: Boolean,
-        scriptText: String
+        autoCamera: Boolean
     ) {
-        val scene = _activeProject.value?.activeScene ?: return
-        val charMap = characters.value.associateBy { it.id }
-        val parsedLines = EasyStoryScriptParser.parseScriptLines(
-            scriptText = scriptText,
-            characters = scene.characters,
-            characterLibrary = charMap,
-            startOffsetMs = 500L
-        )
-        viewModelScope.launch {
-            val generatedClips = mutableListOf<AudioClip>()
-            var cursorMs = 500L
-            for (line in parsedLines) {
-                val clip = audioEngine.synthesizeDialogueToClip(
-                    characterInstanceId = line.characterInstanceId,
-                    text = line.text,
-                    startTimeMs = cursorMs,
-                    pitch = 1.0f,
-                    speed = 1.0f,
-                    voiceCharacter = line.voiceCharacter,
-                    voiceEmotion = line.voiceEmotion
-                ).copy(trackRow = 0)
-                generatedClips.add(clip)
-                cursorMs = clip.endTimeMs + 280L
-            }
-
-            updateActiveScene { s ->
-                // Preserve non-TTS clips (music, sfx, recorded/imported external voices)
-                val keptAudio = s.audioClips.filterNot {
-                    it.trackType == AudioTrackType.DIALOGUE && it.sourceType == AudioSourceType.TTS_OFFLINE
-                }
-                val combinedAudio = keptAudio + generatedClips
-                val maxAudioEnd = combinedAudio.maxOfOrNull { it.endTimeMs } ?: s.durationMs
-                val maxMotionEnd = s.motionClips.maxOfOrNull { it.endTimeMs } ?: 0L
-                val targetDur = maxOf(s.durationMs, maxAudioEnd + 400L, maxMotionEnd + 300L, 4500L)
-                    .coerceIn(3000L, 180_000L)
-                val updated = s.copy(
-                    background = background,
-                    lighting = lighting,
-                    weather = weather,
-                    audioClips = combinedAudio,
-                    durationMs = targetDur
-                )
-                if (autoCameraOnSpeakers) AutomationEngine.generateAutoCameraCuts(updated) else updated
-            }
-            _playheadMs.value = 0L
-            showNotice("সহজ গল্পের দৃশ্য, ভয়েস ও লিপ-সিঙ্ক তৈরি হয়েছে!")
+        updateActiveScene { s ->
+            val updated = s.copy(
+                background = background,
+                lighting = lighting,
+                weather = weather
+            )
+            if (autoCamera) AutomationEngine.generateAutoCameraCuts(updated) else updated
         }
+        showNotice("দৃশ্যের পরিবেশ ও ক্যামেরা আপডেট হয়েছে")
+    }
+
+    fun scheduleCharacterActionBeat(
+        characterInstanceId: String,
+        preset: MotionPreset,
+        startMs: Long,
+        endMs: Long,
+        direction: Int = 1,
+        silentTalk: Boolean = false,
+        focusCamera: Boolean = false
+    ) {
+        val start = startMs.coerceIn(0L, 358_000L)
+        val end = endMs.coerceIn(start + 500L, 360_000L)
+        val dur = end - start
+        updateActiveScene { s ->
+            val baseScene = when (preset) {
+                MotionPreset.WALK, MotionPreset.WALK_TOWARD, MotionPreset.WALK_AWAY ->
+                    AutomationEngine.applyWalkAutomation(s, characterInstanceId, start, dur, 1.0f, direction, true, preset)
+                MotionPreset.DRINK ->
+                    AutomationEngine.applyTeaDrinkAutomation(s, characterInstanceId, start, dur)
+                MotionPreset.TALK_ON_PHONE ->
+                    AutomationEngine.applyPhoneCallAutomation(s, characterInstanceId, start, dur)
+                MotionPreset.DRIVE_CAR ->
+                    AutomationEngine.applyDriveVehicleAutomation(s, characterInstanceId, isRickshaw = false, startTimeMs = start, durationMs = dur, direction = direction)
+                MotionPreset.RIDE_RICKSHAW ->
+                    AutomationEngine.applyDriveVehicleAutomation(s, characterInstanceId, isRickshaw = true, startTimeMs = start, durationMs = dur, direction = direction)
+                else -> {
+                    val freeRow = findFreeRow(
+                        existing = s.motionClips.map { Triple(it.trackRow, it.startTimeMs, it.endTimeMs) },
+                        startMs = start,
+                        endMs = end
+                    )
+                    val clip = MotionClip(
+                        id = UUID.randomUUID().toString(),
+                        characterInstanceId = characterInstanceId,
+                        preset = preset,
+                        startTimeMs = start,
+                        endTimeMs = end,
+                        direction = direction,
+                        autoFootsteps = preset.hasFootsteps,
+                        trackRow = freeRow
+                    )
+                    _selectedTimelineClip.value = TimelineClipSelection(TimelineClipCategory.BODY_MOTION, clip.id)
+                    s.copy(motionClips = s.motionClips + clip)
+                }
+            }
+            var next = baseScene
+            if (silentTalk && preset != MotionPreset.TALK_SILENT && preset != MotionPreset.TALK_ON_PHONE) {
+                val talkRow = findFreeRow(
+                    existing = next.motionClips.map { Triple(it.trackRow, it.startTimeMs, it.endTimeMs) },
+                    startMs = start,
+                    endMs = end
+                )
+                next = next.copy(
+                    motionClips = next.motionClips + MotionClip(
+                        id = UUID.randomUUID().toString(),
+                        characterInstanceId = characterInstanceId,
+                        preset = MotionPreset.TALK_SILENT,
+                        startTimeMs = start,
+                        endTimeMs = end,
+                        direction = direction,
+                        trackRow = talkRow
+                    )
+                )
+            }
+            if (focusCamera) {
+                val camId = _selectedCameraId.value ?: next.cameras.firstOrNull()?.id ?: "cam1"
+                val camRow = findFreeRow(
+                    existing = next.cameraCuts.map { Triple(it.trackRow, it.startTimeMs, it.endTimeMs) },
+                    startMs = start,
+                    endMs = end
+                )
+                val cut = CameraCutClip(
+                    id = UUID.randomUUID().toString(),
+                    cameraId = camId,
+                    startTimeMs = start,
+                    endTimeMs = end,
+                    motionType = CameraMotionType.SMOOTH_TRANSITION,
+                    targetCharacterId = characterInstanceId,
+                    targetZoom = 1.45f,
+                    trackRow = camRow
+                )
+                next = next.copy(cameraCuts = (next.cameraCuts + cut).sortedBy { it.startTimeMs })
+            }
+            next.copy(durationMs = maxOf(next.durationMs, end + 500L).coerceAtMost(360_000L))
+        }
+        _selectedCharInstanceId.value = characterInstanceId
+        _playheadMs.value = start
+        showNotice("${preset.label} অ্যাকশন (${start / 1000L}সে.–${end / 1000L}সে.) যুক্ত হয়েছে")
     }
 
     fun updateSceneEnvironment(
@@ -701,7 +769,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 background = background ?: s.background,
                 lighting = lighting ?: s.lighting,
                 weather = weather ?: s.weather,
-                durationMs = durationMs?.coerceIn(2000L, 180_000L) ?: s.durationMs,
+                durationMs = durationMs?.coerceIn(2000L, 360_000L) ?: s.durationMs,
                 customSkyHex = skyColorHex ?: s.customSkyHex,
                 customGroundHex = groundColorHex ?: s.customGroundHex
             )
@@ -1106,9 +1174,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 updateActiveScene(recordUndo = false) { s ->
                     s.copy(cameras = s.cameras.map { cam ->
                         if (cam.id == camId) {
+                            val (cPanX, cPanY, cZoom) = AnimationEvaluator.clampCameraToBounds(
+                                panX = cam.panX - dragDeltaNormX,
+                                panY = cam.panY - dragDeltaNormY,
+                                zoom = cam.zoom,
+                                rotationDeg = cam.rotationDeg
+                            )
                             cam.copy(
-                                panX = (cam.panX - dragDeltaNormX).coerceIn(-0.55f, 0.55f),
-                                panY = (cam.panY - dragDeltaNormY).coerceIn(-0.55f, 0.55f),
+                                panX = cPanX,
+                                panY = cPanY,
+                                zoom = cZoom,
                                 followCharacterId = null
                             )
                         } else cam
@@ -1153,9 +1228,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 updateActiveScene(recordUndo = false) { s ->
                     s.copy(cameras = s.cameras.map { cam ->
                         if (cam.id == camId) {
+                            val nextRot = (cam.rotationDeg + rotationDeltaDeg).coerceIn(-35f, 35f)
+                            val (cPanX, cPanY, cZoom) = AnimationEvaluator.clampCameraToBounds(
+                                panX = cam.panX,
+                                panY = cam.panY,
+                                zoom = (cam.zoom * zoomFactor).coerceIn(1.0f, 2.8f),
+                                rotationDeg = nextRot
+                            )
                             cam.copy(
-                                zoom = (cam.zoom * zoomFactor).coerceIn(0.6f, 2.8f),
-                                rotationDeg = (cam.rotationDeg + rotationDeltaDeg).coerceIn(-35f, 35f)
+                                panX = cPanX,
+                                panY = cPanY,
+                                zoom = cZoom,
+                                rotationDeg = nextRot
                             )
                         } else cam
                     })
@@ -1394,7 +1478,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             if (start + totalDur > updated.durationMs) {
-                updated = updated.copy(durationMs = (start + totalDur + 500L).coerceAtMost(180_000L))
+                updated = updated.copy(durationMs = (start + totalDur + 500L).coerceAtMost(360_000L))
             }
             updated
         }
@@ -1404,7 +1488,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setCharacterFaceState(expression: FacialExpression, eyeDirection: EyeDirection, autoBlink: Boolean) {
         val charId = _selectedCharInstanceId.value ?: return
         val start = _playheadMs.value
-        val end = (start + 2500L).coerceAtMost(180_000L)
+        val end = (start + 2500L).coerceAtMost(360_000L)
         updateActiveScene { s ->
             val existingOverlap = s.faceClips.firstOrNull { fc ->
                 fc.characterInstanceId == charId && start <= (fc.endTimeMs + 250L) && end >= (fc.startTimeMs - 250L)
@@ -1436,7 +1520,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 _selectedTimelineClip.value = TimelineClipSelection(TimelineClipCategory.FACE_EXPR, clip.id)
                 s.copy(
                     faceClips = s.faceClips + clip,
-                    durationMs = maxOf(s.durationMs, end + 300L).coerceAtMost(180_000L)
+                    durationMs = maxOf(s.durationMs, end + 300L).coerceAtMost(360_000L)
                 )
             }
         }
@@ -1514,13 +1598,19 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun applyCameraAnglePreset(preset: CameraAnglePreset) {
         val scene = _activeProject.value?.activeScene ?: return
         val camId = _selectedCameraId.value ?: scene.cameras.firstOrNull()?.id ?: return
+        val (cPanX, cPanY, cZoom) = AnimationEvaluator.clampCameraToBounds(
+            panX = preset.panX,
+            panY = preset.panY,
+            zoom = preset.zoom,
+            rotationDeg = preset.rotationDeg
+        )
         updateActiveScene { s ->
             s.copy(cameras = s.cameras.map { cam ->
                 if (cam.id == camId) {
                     cam.copy(
-                        panX = preset.panX,
-                        panY = preset.panY,
-                        zoom = preset.zoom,
+                        panX = cPanX,
+                        panY = cPanY,
+                        zoom = cZoom,
                         tiltDeg = preset.tiltDeg,
                         rotationDeg = preset.rotationDeg,
                         anglePreset = preset
@@ -1531,12 +1621,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun addCameraNode(name: String, angle: CameraAnglePreset, followCharId: String? = null) {
-        val cam = CameraNode(
-            id = UUID.randomUUID().toString(),
-            name = name.ifBlank { "ক্যামেরা ${(_activeProject.value?.activeScene?.cameras?.size ?: 0) + 1}" },
+        val (cPanX, cPanY, cZoom) = AnimationEvaluator.clampCameraToBounds(
             panX = angle.panX,
             panY = angle.panY,
             zoom = angle.zoom,
+            rotationDeg = angle.rotationDeg
+        )
+        val cam = CameraNode(
+            id = UUID.randomUUID().toString(),
+            name = name.ifBlank { "ক্যামেরা ${(_activeProject.value?.activeScene?.cameras?.size ?: 0) + 1}" },
+            panX = cPanX,
+            panY = cPanY,
+            zoom = cZoom,
             tiltDeg = angle.tiltDeg,
             rotationDeg = angle.rotationDeg,
             anglePreset = angle,
@@ -1549,7 +1645,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun updateCameraNode(cameraId: String, transform: (CameraNode) -> CameraNode) {
         updateActiveScene(recordUndo = false) { s ->
             s.copy(cameras = s.cameras.map { cam ->
-                if (cam.id == cameraId) transform(cam) else cam
+                if (cam.id == cameraId) {
+                    val raw = transform(cam)
+                    val safeRot = raw.rotationDeg.coerceIn(-35f, 35f)
+                    val (cPanX, cPanY, cZoom) = AnimationEvaluator.clampCameraToBounds(
+                        panX = raw.panX,
+                        panY = raw.panY,
+                        zoom = raw.zoom,
+                        rotationDeg = safeRot
+                    )
+                    raw.copy(panX = cPanX, panY = cPanY, zoom = cZoom, rotationDeg = safeRot)
+                } else cam
             })
         }
     }
@@ -1562,7 +1668,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         targetZoom: Float? = null
     ) {
         val start = _playheadMs.value
-        val end = (start + durationMs).coerceAtMost(180_000L)
+        val end = (start + durationMs).coerceAtMost(360_000L)
         val autoTargetChar = targetCharacterId ?: if (
             motionType == CameraMotionType.FOLLOW || motionType == CameraMotionType.TRACKING
         ) {
@@ -1581,13 +1687,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 endTimeMs = end,
                 motionType = motionType,
                 targetCharacterId = autoTargetChar,
-                targetZoom = targetZoom,
+                targetZoom = targetZoom?.coerceIn(1.0f, 2.8f),
                 trackRow = freeRow
             )
             _selectedTimelineClip.value = TimelineClipSelection(TimelineClipCategory.CAMERA_CUT, cut.id)
             s.copy(
                 cameraCuts = (s.cameraCuts + cut).sortedBy { it.startTimeMs },
-                durationMs = maxOf(s.durationMs, end + 300L).coerceAtMost(180_000L)
+                durationMs = maxOf(s.durationMs, end + 300L).coerceAtMost(360_000L)
             )
         }
         showNotice("${motionType.label} ক্যামেরা কাট যোগ হয়েছে")
@@ -1606,15 +1712,22 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val camId = _selectedCameraId.value ?: scene.cameras.firstOrNull()?.id ?: "cam1"
         val start = _playheadMs.value
         val charEnd = inst.endTimeMs ?: scene.durationMs
-        val cutEnd = maxOf(start + 2400L, minOf(charEnd, scene.durationMs)).coerceAtMost(180_000L)
+        val cutEnd = maxOf(start + 2400L, minOf(charEnd, scene.durationMs)).coerceAtMost(360_000L)
+        val safeZoom = zoomLevel.coerceIn(1.0f, 2.6f)
 
         updateActiveScene { s ->
             val updatedCameras = s.cameras.ifEmpty { listOf(CameraNode("cam1", "Cam 1: Main")) }.map { c ->
                 if (c.id == camId) {
+                    val (cPanX, cPanY, cZoom) = AnimationEvaluator.clampCameraToBounds(
+                        panX = inst.x - 0.5f,
+                        panY = inst.y - 0.66f,
+                        zoom = safeZoom,
+                        rotationDeg = c.rotationDeg
+                    )
                     c.copy(
-                        panX = (inst.x - 0.5f).coerceIn(-0.55f, 0.55f),
-                        panY = (inst.y - 0.66f).coerceIn(-0.55f, 0.55f),
-                        zoom = zoomLevel.coerceIn(0.6f, 2.6f),
+                        panX = cPanX,
+                        panY = cPanY,
+                        zoom = cZoom,
                         followCharacterId = characterInstanceId
                     )
                 } else c
@@ -1629,10 +1742,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val nextCuts = if (existingSameTime != null) {
                 val updatedCut = existingSameTime.copy(
                     cameraId = camId,
-                    endTimeMs = maxOf(existingSameTime.endTimeMs, start + 2200L).coerceAtMost(180_000L),
+                    endTimeMs = maxOf(existingSameTime.endTimeMs, start + 2200L).coerceAtMost(360_000L),
                     motionType = if (smoothPan) CameraMotionType.SMOOTH_TRANSITION else CameraMotionType.FOLLOW,
                     targetCharacterId = characterInstanceId,
-                    targetZoom = zoomLevel.coerceIn(0.8f, 2.6f)
+                    targetZoom = safeZoom
                 )
                 _selectedTimelineClip.value = TimelineClipSelection(TimelineClipCategory.CAMERA_CUT, updatedCut.id)
                 s.cameraCuts.map { if (it.id == updatedCut.id) updatedCut else it }
@@ -1655,7 +1768,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     endTimeMs = cutEnd,
                     motionType = if (smoothPan) CameraMotionType.SMOOTH_TRANSITION else CameraMotionType.FOLLOW,
                     targetCharacterId = characterInstanceId,
-                    targetZoom = zoomLevel.coerceIn(0.8f, 2.6f),
+                    targetZoom = safeZoom,
                     trackRow = freeRow
                 )
                 _selectedTimelineClip.value = TimelineClipSelection(TimelineClipCategory.CAMERA_CUT, newCut.id)
@@ -1665,7 +1778,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             s.copy(
                 cameras = updatedCameras,
                 cameraCuts = nextCuts,
-                durationMs = maxOf(s.durationMs, cutEnd).coerceAtMost(180_000L)
+                durationMs = maxOf(s.durationMs, cutEnd).coerceAtMost(360_000L)
             )
         }
         showNotice("ক্যামেরা ${inst.name}-এর দিকে ঘুরানো হয়েছে")
@@ -1675,7 +1788,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val scene = _activeProject.value?.activeScene ?: return
         val camId = _selectedCameraId.value ?: scene.cameras.firstOrNull()?.id ?: "cam1"
         val start = _playheadMs.value
-        val cutEnd = (start + 2200L).coerceAtMost(180_000L)
+        val cutEnd = (start + 2200L).coerceAtMost(360_000L)
         updateActiveScene { s ->
             val updatedCameras = s.cameras.ifEmpty { listOf(CameraNode("cam1", "ক্যামেরা ১: প্রধান")) }.map { c ->
                 if (c.id == camId) {
@@ -1709,7 +1822,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             s.copy(
                 cameras = updatedCameras,
                 cameraCuts = (trimmed + wideCut).sortedBy { it.startTimeMs },
-                durationMs = maxOf(s.durationMs, cutEnd).coerceAtMost(180_000L)
+                durationMs = maxOf(s.durationMs, cutEnd).coerceAtMost(360_000L)
             )
         }
         showNotice("ক্যামেরা পুরো দৃশ্যে (ওয়াইড) রিসেট হয়েছে")
@@ -1729,10 +1842,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         updateActiveScene { s ->
             s.copy(cameras = s.cameras.map { c ->
                 if (c.id == camId) {
+                    val (cPanX, cPanY, cZoom) = AnimationEvaluator.clampCameraToBounds(
+                        panX = targetChar?.let { it.x - 0.5f } ?: c.panX,
+                        panY = targetChar?.let { it.y - 0.66f } ?: c.panY,
+                        zoom = c.zoom,
+                        rotationDeg = c.rotationDeg
+                    )
                     c.copy(
                         followCharacterId = charInstanceId,
-                        panX = targetChar?.let { (it.x - 0.5f).coerceIn(-0.55f, 0.55f) } ?: c.panX,
-                        panY = targetChar?.let { (it.y - 0.66f).coerceIn(-0.55f, 0.55f) } ?: c.panY
+                        panX = cPanX,
+                        panY = cPanY,
+                        zoom = cZoom
                     )
                 } else c
             })
@@ -1901,7 +2021,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             updateActiveScene { s ->
                 var nextScene = s.copy(
                     audioClips = s.audioClips + clip,
-                    durationMs = maxOf(s.durationMs, clip.endTimeMs + 300L).coerceAtMost(180_000L)
+                    durationMs = maxOf(s.durationMs, clip.endTimeMs + 300L).coerceAtMost(360_000L)
                 )
                 if (syncExpression) {
                     val faceRow = findFreeRow(
@@ -1976,7 +2096,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     ?: emptyList()
                 val freeRow = findFreeRow(existingRows, start, rawClip.endTimeMs)
                 val clip = rawClip.copy(trackRow = freeRow)
-                updateActiveScene { s -> s.copy(audioClips = s.audioClips + clip, durationMs = maxOf(s.durationMs, clip.endTimeMs).coerceAtMost(180_000L)) }
+                updateActiveScene { s -> s.copy(audioClips = s.audioClips + clip, durationMs = maxOf(s.durationMs, clip.endTimeMs).coerceAtMost(360_000L)) }
                 _selectedAudioClipId.value = clip.id
                 _selectedTimelineClip.value = TimelineClipSelection(TimelineClipCategory.AUDIO, clip.id)
                 showNotice("ভয়েস রেকর্ড হয়েছে (${clip.effectiveDurationMs} মি.সে.)")
@@ -2004,7 +2124,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 updateActiveScene { s ->
                     s.copy(
                         audioClips = s.audioClips + clip,
-                        durationMs = maxOf(s.durationMs, clip.endTimeMs + 300L).coerceAtMost(180_000L)
+                        durationMs = maxOf(s.durationMs, clip.endTimeMs + 300L).coerceAtMost(360_000L)
                     )
                 }
                 _selectedAudioClipId.value = clip.id
@@ -2045,7 +2165,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 updateActiveScene { s ->
                     s.copy(
                         audioClips = s.audioClips + clip,
-                        durationMs = maxOf(s.durationMs, clip.endTimeMs + 300L).coerceAtMost(180_000L)
+                        durationMs = maxOf(s.durationMs, clip.endTimeMs + 300L).coerceAtMost(360_000L)
                     )
                 }
                 if (targetCharId != null) _selectedCharInstanceId.value = targetCharId
@@ -2091,7 +2211,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val scene = _activeProject.value?.activeScene ?: return
         val clip = scene.audioClips.find { it.id == clipId } ?: return
         val nextStart = clip.endTimeMs + 100L
-        val nextEnd = (nextStart + clip.effectiveDurationMs).coerceAtMost(180_000L)
+        val nextEnd = (nextStart + clip.effectiveDurationMs).coerceAtMost(360_000L)
         val freeRow = findFreeRow(
             scene.audioClips.filter { it.trackType == clip.trackType }.map { Triple(it.trackRow, it.startTimeMs, it.endTimeMs) },
             nextStart, nextEnd
@@ -2235,28 +2355,306 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         updateActiveScene { s -> s.copy(cameraCuts = s.cameraCuts.filterNot { it.id == cutId }) }
     }
 
-    // --- AI Animation Generator ---
+    // --- Offline Smart Voice & AI Director ---
+
+    fun setVoiceDirectorMode(mode: VoiceDirectorMode) {
+        _voiceDirectorMode.value = mode
+    }
+
+    fun updateVoiceTranscriptDraft(text: String) {
+        voiceController.updateTranscriptDraft(text)
+    }
+
+    fun startVoiceListening(append: Boolean = false) {
+        if (_isPlaying.value) pausePlayback()
+        val existing = if (append) voiceListenState.value.recognizedText else ""
+        voiceController.startListening(existing)
+    }
+
+    fun stopVoiceListening() {
+        voiceController.stopListening()
+    }
+
+    fun executeVoiceDirectorInput(
+        spokenText: String,
+        overrideMode: VoiceDirectorMode? = null,
+        autoPlayStory: Boolean = true
+    ) {
+        val clean = spokenText.trim()
+        if (clean.isBlank()) return
+        voiceController.updateTranscriptDraft(clean)
+
+        val mode = overrideMode ?: _voiceDirectorMode.value
+        val fps = _activeProject.value?.fps ?: settings.value.defaultFps
+        val action = SmartVoiceDirectorEngine.interpretVoiceInput(
+            spokenText = clean,
+            mode = mode,
+            availableCharacters = characters.value,
+            activeScene = _activeProject.value?.activeScene,
+            fps = fps
+        )
+        applyVoiceControlAction(action, autoPlayStory)
+    }
+
+    private fun applyVoiceControlAction(action: VoiceControlAction, autoPlayStory: Boolean) {
+        when (action) {
+            is VoiceControlAction.PlaybackCommand -> {
+                when (action.op) {
+                    VoiceControlAction.PlaybackOp.PLAY -> {
+                        if (_activeProject.value != null) {
+                            if (_currentDestination.value == StudioDestination.HOME) {
+                                navigateTo(StudioDestination.ANIMATION_STUDIO)
+                            }
+                            startPlayback()
+                            reportVoiceAction("প্লেব্যাক চালু", "ভিডিও প্লে করা হয়েছে")
+                        }
+                    }
+                    VoiceControlAction.PlaybackOp.PAUSE -> {
+                        pausePlayback()
+                        reportVoiceAction("প্লেব্যাক থামানো", "ভিডিও পজ করা হয়েছে")
+                    }
+                    VoiceControlAction.PlaybackOp.STOP -> {
+                        stopPlayback()
+                        reportVoiceAction("প্লেব্যাক বন্ধ", "ভিডিও শুরুতে নিয়ে যাওয়া হয়েছে")
+                    }
+                    VoiceControlAction.PlaybackOp.RESTART -> {
+                        seekTo(0L)
+                        startPlayback()
+                        reportVoiceAction("প্রথম থেকে চালু", "দৃশ্যের শুরু থেকে চালু হয়েছে")
+                    }
+                    VoiceControlAction.PlaybackOp.TOGGLE_LOOP -> {
+                        toggleLoop()
+                        val st = if (_loopPlayback.value) "চালু" else "বন্ধ"
+                        reportVoiceAction("লুপ মোড $st", "লুপ প্লেব্যাক $st করা হয়েছে")
+                    }
+                    VoiceControlAction.PlaybackOp.SPEED_DOWN -> {
+                        _playbackSpeed.value = (_playbackSpeed.value - 0.25f).coerceIn(0.5f, 2.0f)
+                        reportVoiceAction("গতি কমানো হয়েছে", "প্লেব্যাক গতি ${_playbackSpeed.value}x")
+                    }
+                    VoiceControlAction.PlaybackOp.SPEED_UP -> {
+                        _playbackSpeed.value = (_playbackSpeed.value + 0.25f).coerceIn(0.5f, 2.0f)
+                        reportVoiceAction("গতি বাড়ানো হয়েছে", "প্লেব্যাক গতি ${_playbackSpeed.value}x")
+                    }
+                    VoiceControlAction.PlaybackOp.STEP_FORWARD -> {
+                        stepFrame(1)
+                        reportVoiceAction("পরের ফ্রেম", "১ ফ্রেম সামনে নেওয়া হয়েছে")
+                    }
+                    VoiceControlAction.PlaybackOp.STEP_BACK -> {
+                        stepFrame(-1)
+                        reportVoiceAction("আগের ফ্রেম", "১ ফ্রেম পিছনে নেওয়া হয়েছে")
+                    }
+                }
+            }
+            is VoiceControlAction.TimelineEditCommand -> {
+                when (action.op) {
+                    VoiceControlAction.EditOp.UNDO -> {
+                        undo()
+                        reportVoiceAction("আনডু", "আগের ধাপে ফিরে যাওয়া হয়েছে")
+                    }
+                    VoiceControlAction.EditOp.REDO -> {
+                        redo()
+                        reportVoiceAction("রিডু", "পরের ধাপে নেওয়া হয়েছে")
+                    }
+                    VoiceControlAction.EditOp.SPLIT -> {
+                        splitOrTrimAtPlayhead()
+                        reportVoiceAction("ক্লিপ ভাগ", "প্লেহেড অবস্থানে ক্লিপ কাটা হয়েছে")
+                    }
+                    VoiceControlAction.EditOp.DELETE -> {
+                        deleteActiveSelectionAtPlayhead()
+                        reportVoiceAction("মুছে ফেলা", "নির্বাচিত আইটেম মুছে ফেলা হয়েছে")
+                    }
+                    VoiceControlAction.EditOp.DUPLICATE -> {
+                        duplicateActiveSelection()
+                        reportVoiceAction("কপি করা", "নির্বাচিত ক্লিপ কপি করা হয়েছে")
+                    }
+                }
+            }
+            is VoiceControlAction.NavigateCommand -> {
+                navigateTo(action.destination)
+                reportVoiceAction("স্ক্রিন পরিবর্তন", "${action.destination.label} খোলা হয়েছে")
+            }
+            is VoiceControlAction.ThemeCommand -> {
+                updateSettings { it.copy(darkMode = action.darkMode) }
+                val lbl = if (action.darkMode) "ডার্ক মোড" else "লাইট মোড"
+                reportVoiceAction("থিম পরিবর্তন", "$lbl চালু হয়েছে")
+            }
+            is VoiceControlAction.CameraCommand -> {
+                val scene = _activeProject.value?.activeScene
+                val camId = _selectedCameraId.value ?: scene?.cameras?.firstOrNull()?.id ?: "cam1"
+                when (action.op) {
+                    VoiceControlAction.CameraOp.AUTO_CAMERA -> {
+                        runAiAutoCamera()
+                        reportVoiceAction("অটো ক্যামেরা", "দৃশ্য অনুযায়ী ক্যামেরা শট সাজানো হয়েছে")
+                    }
+                    VoiceControlAction.CameraOp.WIDE_RESET -> {
+                        resetCameraToWideView(createCutAtPlayhead = true)
+                        reportVoiceAction("ওয়াইড ক্যামেরা", "ক্যামেরা পুরো দৃশ্যে রিসেট হয়েছে")
+                    }
+                    VoiceControlAction.CameraOp.ZOOM_IN -> {
+                        val hinted = resolveVoiceCharacterInstance(action.characterHint)
+                        if (hinted != null) {
+                            focusCameraOnCharacter(hinted.id, createCutAtPlayhead = true, smoothPan = true, zoomLevel = 1.65f)
+                        } else {
+                            updateCameraNode(camId) { cam -> cam.copy(zoom = (cam.zoom + 0.35f).coerceIn(1.0f, 2.6f)) }
+                        }
+                        reportVoiceAction("ক্যামেরা জুম ইন", "ক্যামেরা কাছে আনা হয়েছে")
+                    }
+                    VoiceControlAction.CameraOp.ZOOM_OUT -> {
+                        updateCameraNode(camId) { cam -> cam.copy(zoom = (cam.zoom - 0.35f).coerceIn(1.0f, 2.6f)) }
+                        reportVoiceAction("ক্যামেরা জুম আউট", "ক্যামেরা দূরে সরানো হয়েছে")
+                    }
+                    VoiceControlAction.CameraOp.PAN_LEFT -> {
+                        updateCameraNode(camId) { cam -> cam.copy(panX = cam.panX - 0.14f, followCharacterId = null) }
+                        reportVoiceAction("ক্যামেরা বামে", "ক্যামেরা বামে সরানো হয়েছে")
+                    }
+                    VoiceControlAction.CameraOp.PAN_RIGHT -> {
+                        updateCameraNode(camId) { cam -> cam.copy(panX = cam.panX + 0.14f, followCharacterId = null) }
+                        reportVoiceAction("ক্যামেরা ডানে", "ক্যামেরা ডানে সরানো হয়েছে")
+                    }
+                    VoiceControlAction.CameraOp.FOCUS_CHARACTER -> {
+                        val hinted = resolveVoiceCharacterInstance(action.characterHint)
+                        if (hinted != null) {
+                            focusCameraOnCharacter(hinted.id, createCutAtPlayhead = true, smoothPan = true, zoomLevel = 1.55f)
+                            reportVoiceAction("ক্যামেরা ফোকাস", "${hinted.name}-এর দিকে ক্যামেরা ঘোরানো হয়েছে")
+                        }
+                    }
+                }
+            }
+            is VoiceControlAction.EnvironmentCommand -> {
+                updateSceneEnvironment(
+                    background = action.background,
+                    lighting = action.lighting,
+                    weather = action.weather
+                )
+                val changes = listOfNotNull(
+                    action.background?.label,
+                    action.lighting?.label,
+                    action.weather?.label
+                ).joinToString(" • ")
+                reportVoiceAction("পরিবেশ আপডেট", changes.ifBlank { "দৃশ্যের পরিবেশ আপডেট হয়েছে" })
+            }
+            is VoiceControlAction.AddPropCommand -> {
+                addPropToScene(action.propType)
+                reportVoiceAction("প্রপস যুক্ত", "${action.propType.label} দৃশ্যে যোগ করা হয়েছে")
+            }
+            is VoiceControlAction.AddCharacterCommand -> {
+                viewModelScope.launch {
+                    val savedChar = action.character
+                    if (!savedChar.isTemplate) {
+                        projectRepo.saveCharacter(savedChar)
+                    }
+                    addCharacterToActiveScene(savedChar)
+                    action.actionHint?.let { preset ->
+                        addMotionClip(preset = preset)
+                    }
+                    reportVoiceAction(
+                        "নতুন চরিত্র যুক্ত",
+                        "${savedChar.name} (${savedChar.clothing.topStyle.label}) স্বতন্ত্র লেয়ারসহ দৃশ্যে যোগ হয়েছে"
+                    )
+                }
+            }
+            is VoiceControlAction.DirectCharacterActionCommand -> {
+                val target = resolveVoiceCharacterInstance(action.targetHint)
+                if (target != null) {
+                    selectCharacterInstance(target.id)
+                    if (action.facingRight != null || action.viewAngle != null || action.scaleMultiplier != null) {
+                        updateSelectedCharacterTransform(
+                            facingRight = action.facingRight,
+                            viewAngle = action.viewAngle,
+                            scale = action.scaleMultiplier?.let { (target.scale * it).coerceIn(0.35f, 3.0f) }
+                        )
+                    }
+                    action.expression?.let { expr ->
+                        setCharacterFaceState(expr, action.eyeDirection ?: EyeDirection.CENTER, true)
+                    }
+                    action.preset?.let { preset ->
+                        addMotionClip(preset = preset, durationMs = action.durationMs, speed = action.speed)
+                    }
+                    action.propType?.let { p ->
+                        addPropToScene(p)
+                    }
+                    val desc = action.preset?.label ?: action.expression?.label ?: "রূপান্তর"
+                    reportVoiceAction("চরিত্র নির্দেশ", "${target.name}: $desc প্রয়োগ করা হয়েছে")
+                } else {
+                    reportVoiceAction("চরিত্র পাওয়া যায়নি", "দৃশ্যে আগে একটি চরিত্র যোগ করুন")
+                }
+            }
+            is VoiceControlAction.ExportCommand -> {
+                navigateTo(StudioDestination.EXPORT_STUDIO)
+                if (action.startImmediately) {
+                    startVideoExport(
+                        ExportConfig(
+                            resolution = settings.value.defaultResolution,
+                            fps = _activeProject.value?.fps ?: settings.value.defaultFps,
+                            aspectRatio = _activeProject.value?.aspectRatio ?: ExportAspectRatio.LANDSCAPE_16_9,
+                            exportFullMovie = true
+                        )
+                    )
+                    reportVoiceAction("ভিডিও এক্সপোর্ট শুরু", "MP4 ভিডিও রেন্ডারিং শুরু হয়েছে")
+                } else {
+                    reportVoiceAction("এক্সপোর্ট স্টুডিও", "ভিডিও এক্সপোর্ট স্ক্রিন খোলা হয়েছে")
+                }
+            }
+            is VoiceControlAction.BuildStoryMovieCommand -> {
+                applyBuiltStoryResult(action.result, autoPlayStory)
+            }
+        }
+    }
+
+    private fun resolveVoiceCharacterInstance(hint: String?): SceneCharacterInstance? {
+        val scene = _activeProject.value?.activeScene ?: return null
+        if (scene.characters.isEmpty()) return null
+        if (hint.isNullOrBlank()) {
+            return scene.characters.find { it.id == _selectedCharInstanceId.value } ?: scene.characters.firstOrNull()
+        }
+        if (hint == "প্রথম") return scene.characters.firstOrNull()
+        if (hint == "দ্বিতীয়") return scene.characters.getOrNull(1) ?: scene.characters.lastOrNull()
+        return scene.characters.find { it.name.contains(hint, ignoreCase = true) }
+            ?: scene.characters.find { it.id == _selectedCharInstanceId.value }
+            ?: scene.characters.firstOrNull()
+    }
+
+    private fun reportVoiceAction(title: String, summary: String, steps: List<String> = emptyList()) {
+        _lastDirectorReport.value = VoiceDirectorReport(title, summary, steps)
+        showNotice("$title: $summary")
+    }
+
+    private fun applyBuiltStoryResult(built: com.example.engine.VoiceStoryBuildResult, autoPlay: Boolean) {
+        viewModelScope.launch {
+            _aiState.value = AiGeneratorUiState.Generating
+            built.createdCharacters.forEach { customChar ->
+                projectRepo.saveCharacter(customChar)
+            }
+            projectRepo.saveProject(built.project)
+            loadProjectIntoEditor(built.project)
+            _currentDestination.value = StudioDestination.ANIMATION_STUDIO
+            _aiState.value = AiGeneratorUiState.Ready(
+                summary = built.summary,
+                notice = "অ্যাপের নিজস্ব অফলাইন স্মার্ট ভয়েস AI দ্বারা তৈরি"
+            )
+            _lastDirectorReport.value = VoiceDirectorReport(
+                title = "স্মার্ট AI গল্প তৈরি সম্পন্ন",
+                summary = built.summary,
+                steps = built.breakdownSteps
+            )
+            showNotice("ভিডিও তৈরি সম্পন্ন: ${built.summary}")
+            if (autoPlay) {
+                startPlayback()
+            }
+        }
+    }
+
+    // --- Smart Offline Story & Scene Generator ---
 
     fun generateSceneFromText(prompt: String) {
         if (prompt.isBlank()) return
-        viewModelScope.launch {
-            _aiState.value = AiGeneratorUiState.Generating
-            try {
-                val res = aiRepository.generateAnimationFromPrompt(prompt, characters.value)
-                updateActiveProject { proj ->
-                    proj.copy(scenes = proj.scenes + res.scene, activeSceneIndex = proj.scenes.size)
-                }
-                _playheadMs.value = 0L
-                _selectedCharInstanceId.value = res.scene.characters.firstOrNull()?.id
-                _selectedCameraId.value = res.scene.cameras.firstOrNull()?.id
-                _aiState.value = AiGeneratorUiState.Ready(res.summary, res.noticeMessage)
-                _currentDestination.value = StudioDestination.ANIMATION_STUDIO
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _aiState.value = AiGeneratorUiState.Error(e.localizedMessage ?: "দৃশ্য তৈরি ব্যর্থ হয়েছে")
-            }
-        }
+        val fps = _activeProject.value?.fps ?: settings.value.defaultFps
+        val built = SmartVoiceDirectorEngine.buildStoryProjectFromVoice(
+            spokenStory = prompt,
+            availableCharacters = characters.value,
+            fps = fps
+        )
+        applyBuiltStoryResult(built, autoPlay = true)
     }
 
     // --- Video Export Studio ---
@@ -2382,7 +2780,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         if (c.id == clipId) {
                             val curEnd = c.endTimeMs ?: s.durationMs
                             val dur = (curEnd - c.startTimeMs).coerceAtLeast(300L)
-                            val newEnd = (clampedStart + dur).coerceAtMost(180_000L)
+                            val newEnd = (clampedStart + dur).coerceAtMost(360_000L)
                             maxEnd = maxOf(maxEnd, newEnd)
                             c.copy(
                                 startTimeMs = clampedStart,
@@ -2396,7 +2794,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     motionClips = s.motionClips.map { m ->
                         if (m.id == clipId) {
                             val dur = (m.endTimeMs - m.startTimeMs).coerceAtLeast(300L)
-                            val newEnd = (clampedStart + dur).coerceAtMost(180_000L)
+                            val newEnd = (clampedStart + dur).coerceAtMost(360_000L)
                             maxEnd = maxOf(maxEnd, newEnd)
                             m.copy(
                                 startTimeMs = clampedStart,
@@ -2410,7 +2808,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     faceClips = s.faceClips.map { f ->
                         if (f.id == clipId) {
                             val dur = (f.endTimeMs - f.startTimeMs).coerceAtLeast(300L)
-                            val newEnd = (clampedStart + dur).coerceAtMost(180_000L)
+                            val newEnd = (clampedStart + dur).coerceAtMost(360_000L)
                             maxEnd = maxOf(maxEnd, newEnd)
                             f.copy(
                                 startTimeMs = clampedStart,
@@ -2423,7 +2821,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 TimelineClipCategory.AUDIO -> s.copy(
                     audioClips = s.audioClips.map { a ->
                         if (a.id == clipId) {
-                            val newEnd = (clampedStart + a.effectiveDurationMs).coerceAtMost(180_000L)
+                            val newEnd = (clampedStart + a.effectiveDurationMs).coerceAtMost(360_000L)
                             maxEnd = maxOf(maxEnd, newEnd)
                             a.copy(
                                 startTimeMs = clampedStart,
@@ -2437,7 +2835,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         if (p.id == clipId) {
                             val curEnd = p.endTimeMs ?: s.durationMs
                             val dur = (curEnd - p.startTimeMs).coerceAtLeast(300L)
-                            val newEnd = (clampedStart + dur).coerceAtMost(180_000L)
+                            val newEnd = (clampedStart + dur).coerceAtMost(360_000L)
                             maxEnd = maxOf(maxEnd, newEnd)
                             p.copy(
                                 startTimeMs = clampedStart,
@@ -2451,7 +2849,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     cameraCuts = s.cameraCuts.map { c ->
                         if (c.id == clipId) {
                             val dur = (c.endTimeMs - c.startTimeMs).coerceAtLeast(300L)
-                            val newEnd = (clampedStart + dur).coerceAtMost(180_000L)
+                            val newEnd = (clampedStart + dur).coerceAtMost(360_000L)
                             maxEnd = maxOf(maxEnd, newEnd)
                             c.copy(
                                 startTimeMs = clampedStart,
@@ -2472,8 +2870,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         newStartMs: Long,
         newEndMs: Long
     ) {
-        val safeStart = newStartMs.coerceIn(0L, 179_500L)
-        val safeEnd = newEndMs.coerceIn(safeStart + 250L, 180_000L)
+        val safeStart = newStartMs.coerceIn(0L, 359_500L)
+        val safeEnd = newEndMs.coerceIn(safeStart + 250L, 360_000L)
         updateActiveScene { s ->
             val updated = when (category) {
                 TimelineClipCategory.CHARACTER -> s.copy(
@@ -2657,7 +3055,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 val curEnd = inst.endTimeMs ?: scene.durationMs
                 val dur = (curEnd - inst.startTimeMs).coerceAtLeast(1000L)
                 val nextStart = if (curEnd + 300L <= scene.durationMs) curEnd + 100L else inst.startTimeMs
-                val nextEnd = (nextStart + dur).coerceAtMost(180_000L)
+                val nextEnd = (nextStart + dur).coerceAtMost(360_000L)
                 val freeRow = findFreeRow(
                     scene.characters.map { Triple(it.trackRow, it.startTimeMs, it.endTimeMs ?: scene.durationMs) },
                     nextStart, nextEnd
@@ -2678,7 +3076,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 val clip = scene.motionClips.find { it.id == clipId } ?: return
                 val dur = (clip.endTimeMs - clip.startTimeMs).coerceAtLeast(300L)
                 val nextStart = clip.endTimeMs + 80L
-                val nextEnd = (nextStart + dur).coerceAtMost(180_000L)
+                val nextEnd = (nextStart + dur).coerceAtMost(360_000L)
                 val freeRow = findFreeRow(
                     scene.motionClips.map { Triple(it.trackRow, it.startTimeMs, it.endTimeMs) },
                     nextStart, nextEnd
@@ -2691,7 +3089,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 val clip = scene.faceClips.find { it.id == clipId } ?: return
                 val dur = (clip.endTimeMs - clip.startTimeMs).coerceAtLeast(300L)
                 val nextStart = clip.endTimeMs + 80L
-                val nextEnd = (nextStart + dur).coerceAtMost(180_000L)
+                val nextEnd = (nextStart + dur).coerceAtMost(360_000L)
                 val freeRow = findFreeRow(
                     scene.faceClips.map { Triple(it.trackRow, it.startTimeMs, it.endTimeMs) },
                     nextStart, nextEnd
@@ -2705,7 +3103,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 val curEnd = prop.endTimeMs ?: scene.durationMs
                 val dur = (curEnd - prop.startTimeMs).coerceAtLeast(500L)
                 val nextStart = curEnd + 80L
-                val nextEnd = (nextStart + dur).coerceAtMost(180_000L)
+                val nextEnd = (nextStart + dur).coerceAtMost(360_000L)
                 val freeRow = findFreeRow(
                     scene.props.map { Triple(it.trackRow, it.startTimeMs, it.endTimeMs ?: scene.durationMs) },
                     nextStart, nextEnd
@@ -2724,7 +3122,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 val cut = scene.cameraCuts.find { it.id == clipId } ?: return
                 val dur = (cut.endTimeMs - cut.startTimeMs).coerceAtLeast(300L)
                 val nextStart = cut.endTimeMs + 80L
-                val nextEnd = (nextStart + dur).coerceAtMost(180_000L)
+                val nextEnd = (nextStart + dur).coerceAtMost(360_000L)
                 val freeRow = findFreeRow(
                     scene.cameraCuts.map { Triple(it.trackRow, it.startTimeMs, it.endTimeMs) },
                     nextStart, nextEnd

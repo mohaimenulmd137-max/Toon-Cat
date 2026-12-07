@@ -87,10 +87,16 @@ class ProjectRepository(private val dao: StudioDao) {
             val current = existingCharMap[template.id]
             if (current == null) {
                 saveCharacter(template)
-            } else if (current.name in legacyTemplateNames) {
+            } else {
                 val decoded = runCatching { characterAdapter.fromJson(current.jsonPayload) }.getOrNull()
                 if (decoded != null) {
-                    saveCharacter(decoded.copy(name = template.name))
+                    val needsHeroUpgrade = (template.id == "char_leo" && decoded.clothing.topColorHex == 0xFF00B4D8L && decoded.clothing.glassesStyle == GlassesStyle.NONE) ||
+                        (template.id == "char_nova" && decoded.clothing.glassesStyle == GlassesStyle.VISOR && decoded.clothing.topColorHex == 0xFF2563EBL)
+                    if (needsHeroUpgrade) {
+                        saveCharacter(template)
+                    } else if (current.name in legacyTemplateNames) {
+                        saveCharacter(decoded.copy(name = template.name))
+                    }
                 }
             }
         }
@@ -169,23 +175,108 @@ class ProjectRepository(private val dao: StudioDao) {
         fun defaultCharacterLibrary(): List<CartoonCharacter> = listOf(
             CartoonCharacter(
                 id = "char_leo",
-                name = "লিও (পরিচালক)",
+                name = "লিও (স্টুডিও হিরো)",
                 style = CharacterStyle.MODERN_2D,
                 face = FaceConfig(
                     faceShape = FaceShape.OVAL,
+                    headSize = 1.04f,
                     skinToneHex = 0xFFF3C49E,
-                    eyeShape = EyeShape.ROUND,
-                    eyeColorHex = 0xFF1D4ED8
+                    eyeShape = EyeShape.WIDE,
+                    eyeSize = 1.08f,
+                    eyeColorHex = 0xFF2563EB,
+                    eyebrowStyle = EyebrowStyle.THICK,
+                    defaultExpression = FacialExpression.LAUGH
                 ),
-                hair = HairConfig(HairStyle.SPIKY, 0xFF1E293B),
+                hair = HairConfig(HairStyle.SPIKY, 0xFF4A2E20),
                 body = BodyConfig(bodyShape = BodyShape.ATHLETIC),
                 clothing = ClothingConfig(
                     topStyle = TopClothingStyle.HOODIE,
-                    topColorHex = 0xFF00B4D8,
+                    topColorHex = 0xFF232F3E,
                     bottomStyle = BottomClothingStyle.PANTS,
-                    bottomColorHex = 0xFF1E293B,
+                    bottomColorHex = 0xFF2E435B,
                     shoesStyle = ShoesStyle.SNEAKERS,
-                    shoesColorHex = 0xFFFFFFFF
+                    shoesColorHex = 0xFFD9383A,
+                    glassesStyle = GlassesStyle.SQUARE
+                ),
+                isTemplate = true
+            ),
+            CartoonCharacter(
+                id = "char_nova",
+                name = "ক্যাপ্টেন নোভা (সুপারহিরো)",
+                style = CharacterStyle.COMIC_HERO,
+                face = FaceConfig(
+                    faceShape = FaceShape.SQUARE,
+                    skinToneHex = 0xFFE3A87E,
+                    eyeShape = EyeShape.ALMOND,
+                    eyeColorHex = 0xFF00E5FF,
+                    eyebrowStyle = EyebrowStyle.THICK,
+                    defaultExpression = FacialExpression.SMILE
+                ),
+                hair = HairConfig(HairStyle.SHORT, 0xFF1A2232),
+                body = BodyConfig(heightScale = 1.12f, widthScale = 1.14f, bodyShape = BodyShape.ATHLETIC),
+                clothing = ClothingConfig(
+                    topStyle = TopClothingStyle.UNIFORM,
+                    topColorHex = 0xFF334E68,
+                    bottomStyle = BottomClothingStyle.PANTS,
+                    bottomColorHex = 0xFF1A2A3A,
+                    shoesStyle = ShoesStyle.BOOTS,
+                    shoesColorHex = 0xFF1E3246,
+                    glassesStyle = GlassesStyle.HERO_MASK,
+                    accessory = BodyAccessory.CAPE,
+                    accessoryColorHex = 0xFF5D2A3A
+                ),
+                isTemplate = true
+            ),
+            CartoonCharacter(
+                id = "char_tony",
+                name = "টনি (মজার বন্ধু)",
+                style = CharacterStyle.CLASSIC_TOON,
+                face = FaceConfig(
+                    faceShape = FaceShape.OVAL,
+                    skinToneHex = 0xFFF1C098,
+                    eyeShape = EyeShape.WIDE,
+                    eyeSize = 1.12f,
+                    eyeColorHex = 0xFF1E293B,
+                    eyebrowStyle = EyebrowStyle.ARCHED,
+                    noseStyle = com.example.domain.model.NoseStyle.LONG_COMIC,
+                    defaultExpression = FacialExpression.SMILE
+                ),
+                hair = HairConfig(HairStyle.TUFT, 0xFF7C4A2D),
+                body = BodyConfig(heightScale = 0.96f, widthScale = 0.92f, bodyShape = BodyShape.SLIM),
+                clothing = ClothingConfig(
+                    topStyle = TopClothingStyle.TSHIRT,
+                    topColorHex = 0xFF593148,
+                    bottomStyle = BottomClothingStyle.PANTS,
+                    bottomColorHex = 0xFF2B3D4F,
+                    shoesStyle = ShoesStyle.SNEAKERS,
+                    shoesColorHex = 0xFF64748B
+                ),
+                isTemplate = true
+            ),
+            CartoonCharacter(
+                id = "char_montu",
+                name = "মন্টু (গোলুমোলু বন্ধু)",
+                style = CharacterStyle.CLASSIC_TOON,
+                face = FaceConfig(
+                    faceShape = FaceShape.ROUND,
+                    headSize = 1.05f,
+                    skinToneHex = 0xFFF2C29B,
+                    eyeShape = EyeShape.ROUND,
+                    eyeSize = 1.05f,
+                    eyeColorHex = 0xFF1E293B,
+                    eyebrowStyle = EyebrowStyle.THICK,
+                    noseStyle = com.example.domain.model.NoseStyle.ROUND,
+                    defaultExpression = FacialExpression.SURPRISED
+                ),
+                hair = HairConfig(HairStyle.POMPADOUR, 0xFF5C3A21),
+                body = BodyConfig(heightScale = 0.92f, widthScale = 1.18f, bodyShape = BodyShape.ROUND),
+                clothing = ClothingConfig(
+                    topStyle = TopClothingStyle.SHIRT,
+                    topColorHex = 0xFFD1A438,
+                    bottomStyle = BottomClothingStyle.PANTS,
+                    bottomColorHex = 0xFF3E4A43,
+                    shoesStyle = ShoesStyle.SNEAKERS,
+                    shoesColorHex = 0xFF94A3B8
                 ),
                 isTemplate = true
             ),
@@ -230,31 +321,6 @@ class ProjectRepository(private val dao: StudioDao) {
                     bottomColorHex = 0xFF1D4ED8,
                     hatStyle = HatStyle.CAP,
                     hatColorHex = 0xFFE11D48
-                ),
-                isTemplate = true
-            ),
-            CartoonCharacter(
-                id = "char_nova",
-                name = "ক্যাপ্টেন নোভা (হিরো)",
-                style = CharacterStyle.COMIC_HERO,
-                face = FaceConfig(
-                    faceShape = FaceShape.SQUARE,
-                    skinToneHex = 0xFFC68652,
-                    eyeShape = EyeShape.ALMOND,
-                    eyeColorHex = 0xFF06B6D4
-                ),
-                hair = HairConfig(HairStyle.SHORT, 0xFF0F172A),
-                body = BodyConfig(heightScale = 1.08f, widthScale = 1.12f, bodyShape = BodyShape.ATHLETIC),
-                clothing = ClothingConfig(
-                    topStyle = TopClothingStyle.UNIFORM,
-                    topColorHex = 0xFF2563EB,
-                    bottomStyle = BottomClothingStyle.PANTS,
-                    bottomColorHex = 0xFF0F172A,
-                    shoesStyle = ShoesStyle.BOOTS,
-                    shoesColorHex = 0xFFFFB300,
-                    glassesStyle = GlassesStyle.VISOR,
-                    accessory = BodyAccessory.CAPE,
-                    accessoryColorHex = 0xFFE11D48
                 ),
                 isTemplate = true
             ),
@@ -566,14 +632,115 @@ class ProjectRepository(private val dao: StudioDao) {
                     accessoryColorHex = 0xFFF59E0B
                 ),
                 isTemplate = true
+            ),
+            CartoonCharacter(
+                id = "char_arif_courier",
+                name = "আরিফ (কুরিয়ার হিরো)",
+                style = CharacterStyle.MODERN_2D,
+                face = FaceConfig(
+                    faceShape = FaceShape.OVAL,
+                    headSize = 1.02f,
+                    skinToneHex = 0xFFD99B72,
+                    eyeShape = EyeShape.WIDE,
+                    eyeColorHex = 0xFF1E293B,
+                    eyebrowStyle = EyebrowStyle.THICK,
+                    defaultExpression = FacialExpression.SMILE
+                ),
+                hair = HairConfig(HairStyle.SPIKY, 0xFF1F2937),
+                body = BodyConfig(heightScale = 1.0f, bodyShape = BodyShape.ATHLETIC),
+                clothing = ClothingConfig(
+                    topStyle = TopClothingStyle.HOODIE,
+                    topColorHex = 0xFF0284C7,
+                    bottomStyle = BottomClothingStyle.PANTS,
+                    bottomColorHex = 0xFF1E293B,
+                    shoesStyle = ShoesStyle.SNEAKERS,
+                    shoesColorHex = 0xFFF59E0B,
+                    accessory = BodyAccessory.BACKPACK,
+                    accessoryColorHex = 0xFFD97706
+                ),
+                isTemplate = true
+            ),
+            CartoonCharacter(
+                id = "char_masud",
+                name = "মাসুদ ভাই",
+                style = CharacterStyle.MODERN_2D,
+                face = FaceConfig(
+                    faceShape = FaceShape.SQUARE,
+                    skinToneHex = 0xFFD2966B,
+                    eyeShape = EyeShape.ALMOND,
+                    eyeColorHex = 0xFF1E293B,
+                    eyebrowStyle = EyebrowStyle.THICK,
+                    defaultExpression = FacialExpression.SMILE
+                ),
+                hair = HairConfig(HairStyle.SHORT, 0xFF111827),
+                body = BodyConfig(heightScale = 1.06f, widthScale = 1.04f, bodyShape = BodyShape.BALANCED),
+                clothing = ClothingConfig(
+                    topStyle = TopClothingStyle.SHIRT,
+                    topColorHex = 0xFF059669,
+                    bottomStyle = BottomClothingStyle.PANTS,
+                    bottomColorHex = 0xFF334155,
+                    shoesStyle = ShoesStyle.LOAFERS,
+                    shoesColorHex = 0xFF451A03
+                ),
+                isTemplate = true
+            ),
+            CartoonCharacter(
+                id = "char_blackcoat_1",
+                name = "কালো কোট নেতা",
+                style = CharacterStyle.COMIC_HERO,
+                face = FaceConfig(
+                    faceShape = FaceShape.SQUARE,
+                    skinToneHex = 0xFFC68A63,
+                    eyeShape = EyeShape.ALMOND,
+                    eyeColorHex = 0xFF0F172A,
+                    eyebrowStyle = EyebrowStyle.THICK,
+                    defaultExpression = FacialExpression.ANGRY
+                ),
+                hair = HairConfig(HairStyle.POMPADOUR, 0xFF090D16),
+                body = BodyConfig(heightScale = 1.08f, widthScale = 1.12f, bodyShape = BodyShape.ATHLETIC),
+                clothing = ClothingConfig(
+                    topStyle = TopClothingStyle.JACKET,
+                    topColorHex = 0xFF111827,
+                    bottomStyle = BottomClothingStyle.PANTS,
+                    bottomColorHex = 0xFF0F172A,
+                    shoesStyle = ShoesStyle.BOOTS,
+                    shoesColorHex = 0xFF090D16,
+                    glassesStyle = GlassesStyle.SUNGLASSES,
+                    hatStyle = HatStyle.FEDORA,
+                    hatColorHex = 0xFF1E293B
+                ),
+                isTemplate = true
+            ),
+            CartoonCharacter(
+                id = "char_blackcoat_2",
+                name = "কালো কোট সঙ্গী",
+                style = CharacterStyle.COMIC_HERO,
+                face = FaceConfig(
+                    faceShape = FaceShape.OVAL,
+                    skinToneHex = 0xFFBE8259,
+                    eyeShape = EyeShape.ALMOND,
+                    eyeColorHex = 0xFF0F172A,
+                    eyebrowStyle = EyebrowStyle.THICK,
+                    defaultExpression = FacialExpression.ANGRY
+                ),
+                hair = HairConfig(HairStyle.SHORT, 0xFF0F172A),
+                body = BodyConfig(heightScale = 1.02f, bodyShape = BodyShape.SLIM),
+                clothing = ClothingConfig(
+                    topStyle = TopClothingStyle.JACKET,
+                    topColorHex = 0xFF1F2937,
+                    bottomStyle = BottomClothingStyle.PANTS,
+                    bottomColorHex = 0xFF111827,
+                    shoesStyle = ShoesStyle.BOOTS,
+                    shoesColorHex = 0xFF090D16,
+                    glassesStyle = GlassesStyle.SUNGLASSES
+                ),
+                isTemplate = true
             )
         )
 
         fun defaultStarterProjects(): List<AnimationProject> {
             val leoInst = SceneCharacterInstance("inst_leo", "char_farmer_rahim", "রহিম চাচা", x = 0.30f, y = 0.77f, facingRight = true, zOrder = 2)
             val mayaInst = SceneCharacterInstance("inst_maya", "char_nadia", "আমেনা", x = 0.68f, y = 0.77f, facingRight = false, zOrder = 3)
-            val line1 = "কেমন আছো? সকালের চা খাওয়া হয়েছে?"
-            val line2 = "হ্যাঁ, গরম চা নিয়ে আসছি!"
 
             val parkScene = StudioScene(
                 id = "scene_park_1",
@@ -588,8 +755,9 @@ class ProjectRepository(private val dao: StudioDao) {
                 ),
                 motionClips = listOf(
                     MotionClip("mc1", leoInst.id, MotionPreset.WALK, 0L, 2200L, autoFootsteps = true),
-                    MotionClip("mc2", leoInst.id, MotionPreset.WAVE, 2200L, 3800L),
-                    MotionClip("mc3", mayaInst.id, MotionPreset.HAPPY_DANCE, 5800L, 7800L)
+                    MotionClip("mc2", leoInst.id, MotionPreset.TALK_SILENT, 2200L, 4600L),
+                    MotionClip("mc3", mayaInst.id, MotionPreset.TALK_SILENT, 4600L, 6200L),
+                    MotionClip("mc4", mayaInst.id, MotionPreset.HAPPY_DANCE, 6200L, 7800L)
                 ),
                 faceClips = listOf(
                     FaceClip("fc1", leoInst.id, FacialExpression.SMILE, startTimeMs = 0L, endTimeMs = 8000L),
@@ -609,34 +777,6 @@ class ProjectRepository(private val dao: StudioDao) {
                         loop = true
                     ),
                     AudioClip(
-                        id = "ac_d1",
-                        title = "লিও: হাই মায়া!",
-                        trackType = AudioTrackType.DIALOGUE,
-                        sourceType = AudioSourceType.TTS_OFFLINE,
-                        characterInstanceId = leoInst.id,
-                        startTimeMs = 2400L,
-                        trimEndMs = 2200L,
-                        originalDurationMs = 2200L,
-                        waveformPeaks = LipSyncEngine.generateWaveformPeaksForDialogue(line1, 2200L),
-                        dialogueText = line1,
-                        voiceCharacter = VoiceCharacterType.MALE_ADULT,
-                        voiceEmotion = VoiceEmotion.HAPPY
-                    ),
-                    AudioClip(
-                        id = "ac_d2",
-                        title = "মায়া: ক্যামেরা ২!",
-                        trackType = AudioTrackType.DIALOGUE,
-                        sourceType = AudioSourceType.TTS_OFFLINE,
-                        characterInstanceId = mayaInst.id,
-                        startTimeMs = 4800L,
-                        trimEndMs = 1900L,
-                        originalDurationMs = 1900L,
-                        waveformPeaks = LipSyncEngine.generateWaveformPeaksForDialogue(line2, 1900L),
-                        dialogueText = line2,
-                        voiceCharacter = VoiceCharacterType.FEMALE_ADULT,
-                        voiceEmotion = VoiceEmotion.EXCITED
-                    ),
-                    AudioClip(
                         id = "ac_music",
                         title = "মিষ্টি ইউকুলেলে সুর",
                         trackType = AudioTrackType.MUSIC,
@@ -650,14 +790,14 @@ class ProjectRepository(private val dao: StudioDao) {
                     )
                 ),
                 cameras = listOf(
-                    CameraNode("cam1", "ক্যামেরা ১: পুরো পার্ক", zoom = CameraAnglePreset.WIDE_SHOT.zoom, anglePreset = CameraAnglePreset.WIDE_SHOT),
-                    CameraNode("cam2", "ক্যামেরা ২: লিও ক্লোজ-আপ", panX = -0.14f, panY = -0.10f, zoom = 1.65f, anglePreset = CameraAnglePreset.CLOSE_UP, followCharacterId = leoInst.id),
-                    CameraNode("cam3", "ক্যামেরা ৩: মায়া ক্লোজ-আপ", panX = 0.16f, panY = -0.10f, zoom = 1.65f, anglePreset = CameraAnglePreset.CLOSE_UP, followCharacterId = mayaInst.id)
+                    CameraNode("cam1", "ক্যামেরা ১: পুরো দৃশ্য", zoom = CameraAnglePreset.WIDE_SHOT.zoom, anglePreset = CameraAnglePreset.WIDE_SHOT),
+                    CameraNode("cam2", "ক্যামেরা ২: রহিম চাচা ক্লোজ-আপ", panX = -0.14f, panY = -0.10f, zoom = 1.65f, anglePreset = CameraAnglePreset.CLOSE_UP, followCharacterId = leoInst.id),
+                    CameraNode("cam3", "ক্যামেরা ৩: আমেনা ক্লোজ-আপ", panX = 0.16f, panY = -0.10f, zoom = 1.65f, anglePreset = CameraAnglePreset.CLOSE_UP, followCharacterId = mayaInst.id)
                 ),
                 cameraCuts = listOf(
                     CameraCutClip("cc1", "cam1", 0L, 2400L, CameraMotionType.ZOOM_IN),
-                    CameraCutClip("cc2", "cam2", 2400L, 4700L, CameraMotionType.SMOOTH_TRANSITION),
-                    CameraCutClip("cc3", "cam3", 4700L, 6700L, CameraMotionType.DOLLY),
+                    CameraCutClip("cc2", "cam2", 2400L, 4700L, CameraMotionType.SMOOTH_TRANSITION, targetCharacterId = leoInst.id),
+                    CameraCutClip("cc3", "cam3", 4700L, 6700L, CameraMotionType.DOLLY, targetCharacterId = mayaInst.id),
                     CameraCutClip("cc4", "cam1", 6700L, 8000L, CameraMotionType.ZOOM_OUT)
                 )
             )
@@ -665,8 +805,8 @@ class ProjectRepository(private val dao: StudioDao) {
             return listOf(
                 AnimationProject(
                     id = "proj_park_friends",
-                    name = "পার্কে আড্ডা — এপিসোড ১",
-                    description = "পার্কে দুই বন্ধুর হাঁটা, লিপ-সিঙ্ক সংলাপ ও মাল্টি-ক্যামেরা শট।",
+                    name = "গ্রামের উঠানে আড্ডা — এপিসোড ১",
+                    description = "গ্রামের উঠানে চরিত্রের হাঁটা, অঙ্গভঙ্গি ও মাল্টি-ক্যামেরা শট।",
                     fps = 24,
                     scenes = listOf(parkScene)
                 )

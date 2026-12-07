@@ -37,6 +37,7 @@ enum class EyebrowStyle(val label: String) {
 enum class NoseStyle(val label: String) {
     BUTTON("ছোট্ট নাক"),
     POINTED("তীক্ষ্ণ"),
+    LONG_COMIC("লম্বা কমিক নাক"),
     ROUND("গোল"),
     SOFT_CURVE("নরম বাঁক"),
     CLASSIC("ক্লাসিক")
@@ -69,6 +70,8 @@ enum class HairStyle(val label: String) {
     CURLY("কোঁকড়ানো"),
     STRAIGHT("সোজা মসৃণ"),
     SPIKY("স্পাইকি"),
+    POMPADOUR("পম্পাডোর ঢেউ"),
+    TUFT("কমেডি টাফট"),
     PONYTAIL("পনিটেইল / ঝুঁটি"),
     BOB("বব কাট"),
     BALD("টাক / পরিষ্কার")
@@ -134,6 +137,7 @@ enum class GlassesStyle(val label: String) {
     NONE("নেই"),
     ROUND("গোল ফ্রেম"),
     SQUARE("চৌকো চশমা"),
+    HERO_MASK("হিরো মাস্ক"),
     SUNGLASSES("সানগ্লাস"),
     VISOR("সাইবার ভাইজর")
 }
