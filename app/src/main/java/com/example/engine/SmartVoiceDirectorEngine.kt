@@ -33,6 +33,7 @@ import com.example.domain.model.KeyframeTargetType
 import com.example.domain.model.LightingMood
 import com.example.domain.model.MotionClip
 import com.example.domain.model.MotionPreset
+import com.example.domain.model.ProceduralSceneSpec
 import com.example.domain.model.PropType
 import com.example.domain.model.SceneBackground
 import com.example.domain.model.SceneCharacterInstance
@@ -64,7 +65,8 @@ sealed interface VoiceControlAction {
     data class EnvironmentCommand(
         val background: SceneBackground? = null,
         val lighting: LightingMood? = null,
-        val weather: WeatherType? = null
+        val weather: WeatherType? = null,
+        val proceduralSpec: ProceduralSceneSpec? = null
     ) : VoiceControlAction
     data class AddPropCommand(val propType: PropType) : VoiceControlAction
     data class AddCharacterCommand(val character: CartoonCharacter, val actionHint: MotionPreset? = null) : VoiceControlAction
@@ -114,7 +116,8 @@ data class CharacterLookSpec(
     val hatStyle: HatStyle? = null,
     val glassesStyle: GlassesStyle? = null,
     val accessory: BodyAccessory? = null,
-    val style: CharacterStyle = CharacterStyle.MODERN_2D
+    val style: CharacterStyle = CharacterStyle.MODERN_2D,
+    val defaultExpression: FacialExpression? = null
 ) {
     fun hasCustomLookTraits(): Boolean =
         topStyle != null || topColorHex != null || hairStyle != null || hairColorHex != null ||
@@ -208,10 +211,13 @@ object SmartVoiceDirectorEngine {
     }
 
     fun isNarrativeStoryPrompt(lower: String): Boolean {
+        if ("দৃশ্য ১" in lower || "দৃশ্য ২" in lower || "scene 1" in lower || "চরিত্র:" in lower || "চরিত্র তালিকা" in lower) {
+            return true
+        }
         val clauseSeparators = listOf(
             "।", ",", "তারপর", "এরপর", "পরে ", "তখন", "শেষে", "একটা চরিত্র", "আরেকটা চরিত্র",
             "একজন ", "মুখোমুখি", "উত্তর", "বিদায়", "লোকজন", "গল্প", "দৃশ্য ২", "সিনেমা",
-            "স্ক্রিপ্ট", "সেকেন্ড", "মিনিট", "বাজার", "ইস্কুল", "স্কুল", "দোকান", "মাছ"
+            "স্ক্রিপ্ট", "সেকেন্ড", "মিনিট", "বাজার", "ইস্কুল", "স্কুল", "দোকান", "মাছ", "\n"
         )
         val sepHits = clauseSeparators.count { it in lower }
         val actionVerbs = listOf(
@@ -325,16 +331,20 @@ object SmartVoiceDirectorEngine {
             return VoiceControlAction.AddCharacterCommand(charModel, actionHint)
         }
 
-        // 8. Pure Environment Change (weather / lighting / background without character actions)
-        val envBg = detectBackground(lower)
+        // 8. Pure Environment Change (weather / lighting / background or procedural unseen world)
         val envLight = detectLighting(lower)
         val envWeather = detectWeather(lower)
+        val needsProcEnv = ProceduralSceneSynthesizer.requiresProceduralSynthesis(lower)
+        val envProcSpec = if (needsProcEnv) ProceduralSceneSynthesizer.synthesizeFromDescription(rawText, envLight) else null
+        val envBg = if (needsProcEnv) SceneBackground.DYNAMIC_PROCEDURAL else detectBackground(lower)
         val detectedMotion = detectMotionPreset(lower)
         val detectedExpr = detectExpression(lower)
         val detectedProp = detectPropType(lower)
 
-        if ((envBg != null || envLight != null || envWeather != null) && detectedMotion == null && detectedExpr == null && detectedProp == null) {
-            return VoiceControlAction.EnvironmentCommand(envBg, envLight, envWeather)
+        if ((envBg != null || envLight != null || envWeather != null || envProcSpec != null) &&
+            detectedMotion == null && detectedExpr == null && detectedProp == null
+        ) {
+            return VoiceControlAction.EnvironmentCommand(envBg, envLight, envWeather, envProcSpec)
         }
 
         // 9. Add Prop only (unless user explicitly requested riding/operating it)
@@ -383,8 +393,12 @@ object SmartVoiceDirectorEngine {
      * Parses spoken Bengali descriptions of a character's look, role, outfit, color,
      * glasses, hat, hair, body build, and name into a structured CharacterLookSpec.
      */
-    fun parseCharacterSpec(rawClause: String, lower: String = rawClause.lowercase()): CharacterLookSpec {
-        val explicitName = knownNames.firstOrNull { it.lowercase() in lower }
+    fun parseCharacterSpec(
+        rawClause: String,
+        lower: String = rawClause.lowercase(),
+        overrideName: String? = null
+    ): CharacterLookSpec {
+        val explicitName = overrideName?.takeIf { it.isNotBlank() } ?: knownNames.firstOrNull { it.lowercase() in lower }
         val isFemale = listOf(
             "মা", "নাদিয়া", "মায়া", "সারা", "রিনা", "তুলি", "দাদি", "মেয়ে", "মহিলা",
             "ছাত্রী", "বোন", "আপা", "শাড়ি", "শাড়ী", "সালোয়ার", "বউ", "স্ত্রী", "শিক্ষিকা", "ম্যাডাম", "ভাবি"
@@ -502,6 +516,13 @@ object SmartVoiceDirectorEngine {
             else -> null
         }
 
+        val defaultExpr = detectExpression(lower) ?: when {
+            "হাসিখুশি" in lower || "উৎফুল্ল" in lower -> FacialExpression.SMILE
+            "গম্ভীর" in lower || "শান্ত" in lower -> FacialExpression.NEUTRAL
+            "দুষ্টু" in lower || "খুশি" in lower -> FacialExpression.LAUGH
+            else -> null
+        }
+
         return CharacterLookSpec(
             explicitName = explicitName,
             baseRole = roleLabel,
@@ -524,7 +545,8 @@ object SmartVoiceDirectorEngine {
             hatStyle = hatStyle,
             glassesStyle = glassesStyle,
             accessory = accessory,
-            style = style
+            style = style,
+            defaultExpression = defaultExpr
         )
     }
 
@@ -605,11 +627,27 @@ object SmartVoiceDirectorEngine {
         )
     }
 
+    private data class CastEntry(
+        val model: CartoonCharacter,
+        val defaultExpression: FacialExpression? = null
+    )
+
+    private data class StoryClause(
+        val speakerName: String? = null,
+        val text: String
+    )
+
+    private data class ScreenplaySceneBlock(
+        val explicitTitle: String? = null,
+        val clauses: List<StoryClause>,
+        val fullSceneText: String
+    )
+
     /**
-     * Full AI-like Multi-Scene Narrative Story & Video Builder.
-     * Understands free-form spoken Bengali including multi-scene journeys,
-     * dynamic character appearances/counts, slow/fast motions, face-to-face stops,
-     * turn-taking talking & replies, mutual goodbyes, exits, crowds, and bounded cameras.
+     * Full AI-like Multi-Scene Narrative Story & 5–10 Minute Movie Builder.
+     * Supports both natural free-form spoken Bengali AND structured scene-by-scene
+     * movie screenplays ("চরিত্র:" cast definitions, "দৃশ্য ১:", "নাম: সংলাপ/কাজ"),
+     * plus offline ProceduralSceneSynthesizer for any world not in built-in presets.
      */
     fun buildStoryProjectFromVoice(
         spokenStory: String,
@@ -620,59 +658,80 @@ object SmartVoiceDirectorEngine {
             "একটা চরিত্র আসবে আস্তে আস্তে হাঁটবে পরে আরেকটা চরিত্র আসবে তার মুখোমুখি দাঁড়াবে কথা বলবে উত্তর দিবে একে অপরকে বিদায় দিবে চলে গেল"
         }
         val targetDurationMs = detectTargetDurationMs(raw.lowercase())
-        val rawClauses = splitIntoStoryClauses(raw)
-        val sceneChunks = groupClausesIntoScenes(rawClauses, raw.lowercase())
 
         val createdCharacters = mutableListOf<CartoonCharacter>()
         val usedLibraryIds = mutableSetOf<String>()
+        val (castRegistry, scriptBody) = extractCastRegistryAndBody(
+            raw = raw,
+            library = availableCharacters,
+            usedLibraryIds = usedLibraryIds,
+            createdCharacters = createdCharacters
+        )
+        val sceneBlocks = parseScreenplayBlocks(scriptBody, raw.lowercase())
+
         val builtScenes = mutableListOf<StudioScene>()
         val breakdownSteps = mutableListOf<String>()
 
-        var primaryHeroModel: CartoonCharacter? = null
+        var primaryHeroModel: CartoonCharacter? = castRegistry.values.firstOrNull()?.model
         var heroCarriedPropType: PropType? = null
         var previousBackground: SceneBackground? = null
 
-        sceneChunks.forEachIndexed { sceneIdx, chunk ->
-            val chunkText = chunk.joinToString(" । ")
+        sceneBlocks.forEachIndexed { sceneIdx, block ->
+            val chunkText = block.fullSceneText
             val chunkLower = chunkText.lowercase()
-            val bg = detectBackground(chunkLower) ?: if (sceneIdx == 0) SceneBackground.BD_VILLAGE_HOME else SceneBackground.LIVING_ROOM
             val lighting = detectLighting(chunkLower) ?: LightingMood.DAYLIGHT
             val weather = detectWeather(chunkLower) ?: WeatherType.CLEAR
+            val presetBg = detectBackground(chunkLower)
+            val requiresProc = ProceduralSceneSynthesizer.requiresProceduralSynthesis(chunkLower)
+
+            val bg: SceneBackground
+            val procSpec: ProceduralSceneSpec?
+            if (requiresProc || presetBg == null) {
+                procSpec = ProceduralSceneSynthesizer.synthesizeFromDescription(chunkText, lighting)
+                bg = SceneBackground.DYNAMIC_PROCEDURAL
+            } else {
+                procSpec = null
+                bg = presetBg
+            }
 
             val sceneBuilder = MutableSceneTimeline(
                 sceneIndex = sceneIdx,
                 background = bg,
+                proceduralSpec = procSpec,
                 lighting = lighting,
                 weather = weather,
                 library = availableCharacters,
                 usedLibraryIds = usedLibraryIds,
                 createdCharacters = createdCharacters,
+                castRegistry = castRegistry,
                 initialHeroCarriedProp = heroCarriedPropType
             )
 
-            // Carry primary hero into subsequent scenes unless switching cleanly to an independent setting
+            // Carry primary hero into subsequent free-form scenes unless switching cleanly to an independent setting
+            val hasExplicitSpeakers = block.clauses.any { it.speakerName != null }
             val switchesToSeparateSetting = sceneIdx > 0 &&
                 (bg == SceneBackground.CLASSROOM || bg == SceneBackground.BD_TEA_STALL) &&
                 ("শিক্ষিকা" in chunkLower || "শিক্ষক" in chunkLower || "চায়ের দোকান" in chunkLower) &&
                 primaryHeroModel != null &&
                 primaryHeroModel.name !in chunkText
             val carriedHero = primaryHeroModel
-            if (sceneIdx > 0 && carriedHero != null && !switchesToSeparateSetting) {
+            if (sceneIdx > 0 && !hasExplicitSpeakers && carriedHero != null && !switchesToSeparateSetting) {
                 sceneBuilder.addExistingHero(carriedHero, startX = 0.24f, facingRight = true, startMs = 0L)
                 heroCarriedPropType?.let { sceneBuilder.attachHeroCarriedProp(0, it, 0L) }
             }
 
-            chunk.forEach { clause ->
-                sceneBuilder.applyClause(clause)
+            block.clauses.forEach { clause ->
+                sceneBuilder.applyStoryClause(clause)
             }
 
-            if (sceneIdx == 0) {
+            if (sceneIdx == 0 && primaryHeroModel == null) {
                 primaryHeroModel = sceneBuilder.firstHeroModel()
             }
             sceneBuilder.latestHeroCarriedProp()?.let { heroCarriedPropType = it }
 
             val finishedScene = sceneBuilder.finalizeScene(
-                title = buildSceneTitle(sceneIdx, bg, previousBackground)
+                title = block.explicitTitle?.takeIf { it.isNotBlank() }
+                    ?: buildSceneTitle(sceneIdx, bg, procSpec, previousBackground)
             )
             previousBackground = bg
             builtScenes += finishedScene
@@ -685,7 +744,8 @@ object SmartVoiceDirectorEngine {
         }
 
         finalScenes.forEachIndexed { sceneIdx, sc ->
-            breakdownSteps += "দৃশ্য ${sceneIdx + 1} (${sc.background.label}): ${sc.characters.size} জন চরিত্র, ${sc.motionClips.size}টি অ্যাকশন, ${sc.props.size}টি প্রপ, ${"%.1f".format(sc.durationMs / 1000f)} সে."
+            val bgDesc = sc.proceduralSpec?.themeLabel ?: sc.background.label
+            breakdownSteps += "দৃশ্য ${sceneIdx + 1} ($bgDesc): ${sc.characters.size} জন চরিত্র, ${sc.motionClips.size}টি অ্যাকশন, ${sc.props.size}টি প্রপ, ${"%.1f".format(sc.durationMs / 1000f)} সে."
         }
 
         val projName = "ভয়েস AI গল্প: ${raw.take(22).trim()}"
@@ -707,6 +767,172 @@ object SmartVoiceDirectorEngine {
             breakdownSteps = breakdownSteps,
             summary = summary
         )
+    }
+
+    private fun extractCastRegistryAndBody(
+        raw: String,
+        library: List<CartoonCharacter>,
+        usedLibraryIds: MutableSet<String>,
+        createdCharacters: MutableList<CartoonCharacter>
+    ): Pair<MutableMap<String, CastEntry>, String> {
+        val registry = linkedMapOf<String, CastEntry>()
+        val lines = raw.lines()
+        val bodyLines = mutableListOf<String>()
+
+        val castHeaderRegex = Regex("""^\s*(?:চরিত্র\s*(?:তালিকা)?|characters?|cast)\s*[:ঃ]?\s*$""", RegexOption.IGNORE_CASE)
+        val sceneHeaderRegex = Regex("""^\s*(?:দৃশ্য|scene)\s*[০-৯0-9]+.*$""", RegexOption.IGNORE_CASE)
+        val castEntryRegex = Regex("""^\s*([^:\-—ঃ\n]{1,26})\s*[:\-—ঃ]\s*(.+)$""")
+
+        var inCastBlock = false
+        for (line in lines) {
+            val trimmed = line.trim()
+            if (castHeaderRegex.matches(trimmed)) {
+                inCastBlock = true
+                continue
+            }
+            if (inCastBlock) {
+                if (trimmed.isBlank() || sceneHeaderRegex.matches(trimmed)) {
+                    inCastBlock = false
+                    if (trimmed.isNotBlank()) bodyLines += line
+                    continue
+                }
+                val m = castEntryRegex.matchEntire(trimmed)
+                if (m != null) {
+                    val name = m.groupValues[1].trim()
+                    val desc = m.groupValues[2].trim()
+                    val spec = parseCharacterSpec(desc, desc.lowercase(), overrideName = name)
+                    val model = resolveOrBuildCharacter(
+                        spec = spec,
+                        library = library,
+                        excludeIds = usedLibraryIds,
+                        fallbackIndex = registry.size,
+                        allowCreateCustom = true
+                    )
+                    usedLibraryIds += model.id
+                    if (!model.isTemplate && createdCharacters.none { it.id == model.id }) {
+                        createdCharacters += model
+                    }
+                    registry[name.lowercase()] = CastEntry(model, spec.defaultExpression)
+                } else {
+                    inCastBlock = false
+                    bodyLines += line
+                }
+            } else {
+                bodyLines += line
+            }
+        }
+        return registry to bodyLines.joinToString("\n").trim().ifBlank { raw }
+    }
+
+    private fun parseScreenplayBlocks(body: String, fullLower: String): List<ScreenplaySceneBlock> {
+        val sceneHeaderRegex = Regex("""^\s*(?:দৃশ্য|scene)\s*([০-৯0-9]+)(?:\s*[:ঃ\-—]\s*(.*)|\s+(.*))?$""", RegexOption.IGNORE_CASE)
+        val speakerLineRegex = Regex("""^\s*([^:\nঃ]{1,26})\s*[:ঃ]\s*(.+)$""")
+        val lines = body.lines()
+        val hasExplicitScenes = lines.any { sceneHeaderRegex.matches(it.trim()) }
+
+        if (!hasExplicitScenes) {
+            val hasSpeakerLines = lines.any {
+                val t = it.trim()
+                t.isNotBlank() && !isPureDurationMetaClause(t.lowercase()) && speakerLineRegex.matches(t)
+            }
+            if (hasSpeakerLines) {
+                val clauses = mutableListOf<StoryClause>()
+                for (line in lines) {
+                    val t = line.trim()
+                    if (t.isBlank() || isPureDurationMetaClause(t.lowercase())) continue
+                    val m = speakerLineRegex.matchEntire(t)
+                    if (m != null) {
+                        val spk = m.groupValues[1].trim()
+                        val content = m.groupValues[2].trim()
+                        splitIntoStoryClauses(content).forEach { sub ->
+                            clauses += StoryClause(speakerName = spk, text = sub)
+                        }
+                    } else {
+                        splitIntoStoryClauses(t).forEach { sub ->
+                            clauses += StoryClause(speakerName = null, text = sub)
+                        }
+                    }
+                }
+                if (clauses.isNotEmpty()) {
+                    return listOf(
+                        ScreenplaySceneBlock(
+                            explicitTitle = null,
+                            clauses = clauses,
+                            fullSceneText = clauses.joinToString(" । ") { it.text }
+                        )
+                    )
+                }
+            }
+            val rawClauses = splitIntoStoryClauses(body)
+            val sceneChunks = groupClausesIntoScenes(rawClauses, fullLower)
+            return sceneChunks.map { chunk ->
+                ScreenplaySceneBlock(
+                    explicitTitle = null,
+                    clauses = chunk.map { StoryClause(null, it) },
+                    fullSceneText = chunk.joinToString(" । ")
+                )
+            }
+        }
+
+        // Structured Multi-Scene Screenplay Mode ("দৃশ্য ১: ...", "দৃশ্য ২: ...")
+        data class RawSceneAcc(val title: String, val headerSetting: String?, val lines: MutableList<String>)
+        val blocks = mutableListOf<RawSceneAcc>()
+        var current: RawSceneAcc? = null
+
+        for (line in lines) {
+            val trimmed = line.trim()
+            if (trimmed.isBlank()) continue
+            val hMatch = sceneHeaderRegex.matchEntire(trimmed)
+            if (hMatch != null) {
+                val num = hMatch.groupValues[1]
+                val rest = (hMatch.groupValues[2].ifBlank { hMatch.groupValues[3] }).trim()
+                val title = if (rest.isNotBlank()) "দৃশ্য $num: $rest" else "দৃশ্য $num"
+                current = RawSceneAcc(title, rest.takeIf { it.isNotBlank() }, mutableListOf())
+                blocks += current
+            } else {
+                if (current == null) {
+                    current = RawSceneAcc("দৃশ্য ১", null, mutableListOf())
+                    blocks += current
+                }
+                current.lines += trimmed
+            }
+        }
+
+        return blocks.map { acc ->
+            val actionLines = buildList {
+                acc.headerSetting?.let { setting ->
+                    if (acc.lines.isEmpty() || detectMotionPreset(setting.lowercase()) != null) {
+                        add(setting)
+                    }
+                }
+                addAll(acc.lines)
+            }
+            val clauses = mutableListOf<StoryClause>()
+            for (l in actionLines) {
+                if (isPureDurationMetaClause(l.lowercase())) continue
+                val m = speakerLineRegex.matchEntire(l)
+                if (m != null) {
+                    val spk = m.groupValues[1].trim()
+                    val content = m.groupValues[2].trim()
+                    splitIntoStoryClauses(content).forEach { sub ->
+                        clauses += StoryClause(speakerName = spk, text = sub)
+                    }
+                } else {
+                    splitIntoStoryClauses(l).forEach { sub ->
+                        clauses += StoryClause(speakerName = null, text = sub)
+                    }
+                }
+            }
+            val fullTextParts = buildList {
+                acc.headerSetting?.let { add(it) }
+                addAll(acc.lines)
+            }
+            ScreenplaySceneBlock(
+                explicitTitle = acc.title,
+                clauses = clauses.ifEmpty { listOf(StoryClause(null, acc.headerSetting ?: acc.title)) },
+                fullSceneText = fullTextParts.joinToString(" । ")
+            )
+        }
     }
 
     fun detectTargetDurationMs(lower: String): Long? {
@@ -731,7 +957,7 @@ object SmartVoiceDirectorEngine {
         if (secMatch != null) {
             val nums = Regex("""\d+""").findAll(secMatch.groupValues[1]).mapNotNull { it.value.toLongOrNull() }.toList()
             val sec = nums.lastOrNull()
-            if (sec != null && sec in 4L..360L) {
+            if (sec != null && sec in 4L..600L) {
                 return sec * 1000L
             }
         }
@@ -832,14 +1058,21 @@ object SmartVoiceDirectorEngine {
         }
     }
 
-    private fun buildSceneTitle(idx: Int, bg: SceneBackground, prev: SceneBackground?): String {
-        return "দৃশ্য ${idx + 1}: ${bg.label}"
+    private fun buildSceneTitle(
+        idx: Int,
+        bg: SceneBackground,
+        procSpec: ProceduralSceneSpec?,
+        prev: SceneBackground?
+    ): String {
+        val label = procSpec?.themeLabel ?: bg.label
+        return "দৃশ্য ${idx + 1}: $label"
     }
 
     private fun isPureDurationMetaClause(lower: String): Boolean {
         return detectTargetDurationMs(lower) != null &&
             detectMotionPreset(lower) == null &&
             detectBackground(lower) == null &&
+            !ProceduralSceneSynthesizer.requiresProceduralSynthesis(lower) &&
             !hasCharacterIndicator(lower) &&
             "কথা" !in lower
     }
@@ -904,7 +1137,11 @@ object SmartVoiceDirectorEngine {
         clauses.forEach { clause ->
             val lower = clause.lowercase()
             val explicitBreak = "দৃশ্য ২" in lower || "পরের দৃশ্য" in lower || "দ্বিতীয় দৃশ্য" in lower || "অন্য দৃশ্য" in lower
-            val clauseBg = detectBackground(lower)
+            val clauseBg = if (ProceduralSceneSynthesizer.requiresProceduralSynthesis(lower)) {
+                SceneBackground.DYNAMIC_PROCEDURAL
+            } else {
+                detectBackground(lower)
+            }
             val isTransitionVerb = listOf(
                 "যাবে", "গেল", "পৌঁছা", "ঢুক", "এলো", "রওনা", "ফিরে", "ফিরবে",
                 "আনছে", "নিয়ে যা", "কিনবে", "বিক্র", "বানাচ্ছে", "আড্ডা", "শিক্ষা দি", "বেচাকেনা"
@@ -934,16 +1171,19 @@ object SmartVoiceDirectorEngine {
     private class MutableSceneTimeline(
         private val sceneIndex: Int,
         private var background: SceneBackground,
+        private var proceduralSpec: ProceduralSceneSpec? = null,
         private var lighting: LightingMood,
         private var weather: WeatherType,
         private val library: List<CartoonCharacter>,
         private val usedLibraryIds: MutableSet<String>,
         private val createdCharacters: MutableList<CartoonCharacter>,
+        private val castRegistry: MutableMap<String, CastEntry> = linkedMapOf(),
         initialHeroCarriedProp: PropType? = null
     ) {
         private data class ActorTrack(
             val instance: SceneCharacterInstance,
             val model: CartoonCharacter,
+            val defaultExpression: FacialExpression? = null,
             var currentX: Float,
             var facingRight: Boolean,
             var endTimeMs: Long? = null
@@ -971,7 +1211,13 @@ object SmartVoiceDirectorEngine {
             carriedPropStartMs = startMs
         }
 
-        fun addExistingHero(model: CartoonCharacter, startX: Float, facingRight: Boolean, startMs: Long): Int {
+        fun addExistingHero(
+            model: CartoonCharacter,
+            startX: Float,
+            facingRight: Boolean,
+            startMs: Long,
+            defaultExpression: FacialExpression? = null
+        ): Int {
             val inst = SceneCharacterInstance(
                 id = "sc${sceneIndex}_c_${actors.size}_${UUID.randomUUID().toString().take(4)}",
                 characterId = model.id,
@@ -982,8 +1228,43 @@ object SmartVoiceDirectorEngine {
                 zOrder = 2 + actors.size,
                 startTimeMs = startMs
             )
-            actors += ActorTrack(inst, model, startX, facingRight)
+            actors += ActorTrack(inst, model, defaultExpression, startX, facingRight)
             return actors.lastIndex
+        }
+
+        private fun resolveOrSpawnNamedActor(speakerName: String, contextClause: String): Int {
+            val key = speakerName.trim().lowercase()
+            actors.forEachIndexed { idx, track ->
+                if (track.instance.name.lowercase() == key || key in track.instance.name.lowercase()) {
+                    return idx
+                }
+            }
+            val posX = when (actors.size) {
+                0 -> 0.24f
+                1 -> 0.72f
+                else -> (0.34f + (actors.size % 4) * 0.14f).coerceIn(0.18f, 0.85f)
+            }
+            val facingRight = posX < 0.5f
+            val clauseLower = contextClause.lowercase()
+            val spawnStartMs = if ("আসবে" in clauseLower || "ঢুক" in clauseLower) cursorMs else 0L
+            val reg = castRegistry[key]
+            if (reg != null) {
+                return addExistingHero(reg.model, posX, facingRight, spawnStartMs, reg.defaultExpression)
+            }
+            val spec = parseCharacterSpec(contextClause, clauseLower, overrideName = speakerName.trim())
+            val model = resolveOrBuildCharacter(
+                spec = spec,
+                library = library,
+                excludeIds = usedLibraryIds,
+                fallbackIndex = actors.size + castRegistry.size,
+                allowCreateCustom = true
+            )
+            usedLibraryIds += model.id
+            if (!model.isTemplate && createdCharacters.none { it.id == model.id }) {
+                createdCharacters += model
+            }
+            castRegistry[key] = CastEntry(model, spec.defaultExpression)
+            return addExistingHero(model, posX, facingRight, spawnStartMs, spec.defaultExpression)
         }
 
         private fun spawnCharacter(
@@ -995,9 +1276,14 @@ object SmartVoiceDirectorEngine {
             fallbackIdx: Int
         ): Int {
             val spec = parseCharacterSpec(clause, lower)
+            val safeLib = if (spec.explicitName == null && castRegistry.isNotEmpty()) {
+                library.filterNot {
+                    it.name.substringBefore(" (").trim().lowercase() in castRegistry.keys
+                }.ifEmpty { library }
+            } else library
             val model = resolveOrBuildCharacter(
                 spec = spec,
-                library = library,
+                library = safeLib,
                 excludeIds = usedLibraryIds,
                 fallbackIndex = fallbackIdx,
                 allowCreateCustom = true
@@ -1006,7 +1292,7 @@ object SmartVoiceDirectorEngine {
             if (!model.isTemplate && createdCharacters.none { it.id == model.id }) {
                 createdCharacters += model
             }
-            return addExistingHero(model, startX, facingRight, startMs)
+            return addExistingHero(model, startX, facingRight, startMs, spec.defaultExpression)
         }
 
         private fun ensureAtLeastActors(count: Int, clause: String, lower: String) {
@@ -1022,13 +1308,24 @@ object SmartVoiceDirectorEngine {
             }
         }
 
-        fun applyClause(clause: String) {
+        fun applyStoryClause(storyClause: StoryClause) {
+            val pinnedIdx = storyClause.speakerName?.let { name ->
+                resolveOrSpawnNamedActor(name, storyClause.text).also {
+                    lastActiveActorIdx = it
+                }
+            }
+            applyClause(storyClause.text, pinnedActorIdx = pinnedIdx, hasExplicitSpeaker = pinnedIdx != null)
+        }
+
+        fun applyClause(clause: String, pinnedActorIdx: Int? = null, hasExplicitSpeaker: Boolean = false) {
             val lower = clause.lowercase()
 
             // Update lighting/weather if clause mentions them mid-scene
             detectLighting(lower)?.let { lighting = it }
             detectWeather(lower)?.let { weather = it }
-            detectBackground(lower)?.let { if (actors.isEmpty()) background = it }
+            if (actors.isEmpty() && proceduralSpec == null) {
+                detectBackground(lower)?.let { background = it }
+            }
 
             // 1. Packet / Parcel Handoff from family ("বউ ছেলে মেয়ে তাকে হাতের একটা প্যাকেট দেবে")
             if (("প্যাকেট" in lower || "পার্সেল" in lower) && ("দেবে" in lower || "দিবে" in lower || "দিল" in lower || "হাতে" in lower)) {
@@ -1353,7 +1650,7 @@ object SmartVoiceDirectorEngine {
             }
 
             // 6. Road Salam / Passersby Greeting ("রাস্তায় কয়েকজনের সাথে কথা হবে সালাম দিবে")
-            if ("সালাম" in lower || ("রাস্তা" in lower && "কয়েকজন" in lower)) {
+            if ((!hasExplicitSpeaker && "সালাম" in lower) || ("রাস্তা" in lower && "কয়েকজন" in lower)) {
                 ensureAtLeastActors(1, clause, lower)
                 val pass1 = spawnCharacter("", "মানুষ রাস্তা", startX = 0.56f, facingRight = false, startMs = 0L, fallbackIdx = 1)
                 val pass2 = spawnCharacter("", "মানুষ রাস্তা", startX = 0.78f, facingRight = false, startMs = 0L, fallbackIdx = 2)
@@ -1510,7 +1807,7 @@ object SmartVoiceDirectorEngine {
 
             // Departure / Exit ("চলে গেল", "চলে যাবে", "প্রস্থান")
             if (("চলে গেল" in lower || "চলে যা" in lower || "বের হয়ে গে" in lower) && "যাবে বাড়ি" !in lower) {
-                val targetIdx = resolveClauseActorIdx(lower)
+                val targetIdx = resolveClauseActorIdx(lower, pinnedActorIdx)
                 val target = actors[targetIdx]
                 val exitDir = if (targetIdx == 0 && actors.size > 1) -1 else 1
                 val exitDur = 2200L
@@ -1522,13 +1819,15 @@ object SmartVoiceDirectorEngine {
             }
 
             // General single/multi action clause
-            val targetIdx = resolveClauseActorIdx(lower)
+            val targetIdx = resolveClauseActorIdx(lower, pinnedActorIdx)
             val speed = detectSpeedModifier(lower)
-            val preset = detectMotionPreset(lower) ?: when {
+            val explicitPreset = detectMotionPreset(lower)
+            val preset = explicitPreset ?: when {
                 "কথা" in lower || "বল" in lower || "জিজ্ঞাসা" in lower -> MotionPreset.TALK_SILENT
                 "হাস" in lower -> MotionPreset.EMOTION_HAPPY
                 "কাঁদ" in lower -> MotionPreset.EMOTION_SAD
                 "রাগ" in lower -> MotionPreset.EMOTION_ANGRY
+                hasExplicitSpeaker && "চুপ" !in lower -> MotionPreset.TALK_SILENT
                 else -> MotionPreset.STAND
             }
             if (preset == MotionPreset.TALK_SILENT || preset == MotionPreset.TALK_ON_PHONE) {
@@ -1550,7 +1849,7 @@ object SmartVoiceDirectorEngine {
                 actors[targetIdx].currentX < 0.28f -> 1
                 else -> if (actors[targetIdx].facingRight) 1 else -1
             }
-            val expr = detectExpression(lower)
+            val expr = detectExpression(lower) ?: actors.getOrNull(targetIdx)?.defaultExpression
             addMotionWithContinuity(targetIdx, preset, cursorMs, dur, direction = dir, speed = speed, expression = expr)
 
             // Attach prop automatically for phone / tea / eat / bike / rickshaw / car
@@ -1568,7 +1867,8 @@ object SmartVoiceDirectorEngine {
             cursorMs += dur
         }
 
-        private fun resolveClauseActorIdx(lower: String): Int {
+        private fun resolveClauseActorIdx(lower: String, pinnedActorIdx: Int? = null): Int {
+            if (pinnedActorIdx != null && pinnedActorIdx in actors.indices) return pinnedActorIdx
             // Check named match
             actors.forEachIndexed { idx, track ->
                 val shortName = track.instance.name.lowercase()
@@ -1757,7 +2057,7 @@ object SmartVoiceDirectorEngine {
             if (actors.isEmpty()) {
                 spawnCharacter("", "", 0.45f, true, 0L, 0)
             }
-            val finalDur = maxOf(cursorMs + 600L, 5000L).coerceAtMost(360_000L)
+            val finalDur = maxOf(cursorMs + 600L, 5000L).coerceAtMost(600_000L)
 
             val heroId = actors.firstOrNull()?.instance?.id
             val carried = carriedPropByHero
@@ -1784,7 +2084,12 @@ object SmartVoiceDirectorEngine {
 
             // Ambient sound & mood BGM (NO voice/TTS tracks!)
             val bgmId = when {
-                lighting == LightingMood.NIGHT || background == SceneBackground.NIGHT_SCENE -> "music_suspense"
+                lighting == LightingMood.NIGHT ||
+                    background == SceneBackground.NIGHT_SCENE ||
+                    proceduralSpec?.celestial in listOf(
+                        com.example.domain.model.CelestialType.SPACE_PLANETS,
+                        com.example.domain.model.CelestialType.NEBULA_GALAXY
+                    ) -> "music_suspense"
                 weather == WeatherType.RAIN -> "music_emotional"
                 else -> "music_ambient"
             }
@@ -1832,6 +2137,7 @@ object SmartVoiceDirectorEngine {
                 id = UUID.randomUUID().toString(),
                 name = title,
                 background = background,
+                proceduralSpec = proceduralSpec,
                 lighting = lighting,
                 weather = weather,
                 durationMs = finalDur,

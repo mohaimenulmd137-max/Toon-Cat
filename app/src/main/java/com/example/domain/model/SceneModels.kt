@@ -33,8 +33,85 @@ enum class SceneBackground(val label: String, val category: String, val defaultS
     RIVER("নদীর তীর", "প্রকৃতি", 0xFF6BBCEB, 0xFF4E8C55),
     NIGHT_SCENE("রাতের শহর", "পরিবেশ", 0xFF0E152E, 0xFF1A2238),
     RAINY_SCENE("বৃষ্টির রাস্তা", "পরিবেশ", 0xFF2E3B4E, 0xFF242B35),
+    DYNAMIC_PROCEDURAL("AI অটো আঁকা দৃশ্য", "কাস্টম", 0xFF1D4ED8, 0xFF334155),
     CUSTOM_IMAGE("নিজের ছবি", "কাস্টম", 0xFF1B2336, 0xFF111726)
 }
+
+enum class CelestialType {
+    NONE,
+    SUN,
+    GOLDEN_SUNSET,
+    CRESCENT_MOON,
+    FULL_MOON,
+    SPACE_PLANETS,
+    NEBULA_GALAXY
+}
+
+enum class TerrainType {
+    FLAT_GRASS,
+    DIRT_PATH,
+    ROAD_ASPHALT,
+    DESERT_DUNES,
+    SNOW_FIELD,
+    OCEAN_WATER,
+    UNDERWATER_SEABED,
+    MOON_CRATERS,
+    WOODEN_FLOOR,
+    MARBLE_HALL,
+    RIVER_BANK
+}
+
+enum class BackdropElement {
+    MOUNTAIN_PEAKS,
+    ROLLING_HILLS,
+    PYRAMIDS,
+    CITY_SKYLINE,
+    MOSQUE_DOMES,
+    PALACE_CASTLE,
+    VILLAGE_HUTS,
+    COURTROOM_BENCH,
+    BRIDGE_ARCH,
+    TENT_CAMP,
+    ROCKET_LAUNCHPAD,
+    SPACESHIP,
+    VOLCANO,
+    LUSH_TREES,
+    PINE_FOREST,
+    PALM_TREES,
+    CAMPFIRE,
+    WATERFALL,
+    STAGE_SPOTLIGHTS,
+    CORAL_REEFS,
+    STADIUM_LIGHTS,
+    CAVE_ROCKS,
+    LANTERNS
+}
+
+enum class AmbientDetail {
+    TWINKLING_STARS,
+    DRIFTING_CLOUDS,
+    FLICKERING_FIRE,
+    RISING_BUBBLES,
+    WATER_RIPPLES,
+    GLOWING_FIREFLIES,
+    SHOOTING_STARS,
+    STAGE_BEAMS
+}
+
+@JsonClass(generateAdapter = true)
+data class ProceduralSceneSpec(
+    val themeLabel: String = "কাস্টম দৃশ্য",
+    val sourcePrompt: String = "",
+    val skyTopHex: Long = 0xFF3B82F6,
+    val skyHorizonHex: Long = 0xFFBAE6FD,
+    val groundHex: Long = 0xFF4ADE80,
+    val groundAccentHex: Long = 0xFF15803D,
+    val celestial: CelestialType = CelestialType.SUN,
+    val terrain: TerrainType = TerrainType.FLAT_GRASS,
+    val backdropElements: List<BackdropElement> = listOf(BackdropElement.ROLLING_HILLS, BackdropElement.LUSH_TREES),
+    val ambientDetails: List<AmbientDetail> = listOf(AmbientDetail.DRIFTING_CLOUDS),
+    val horizonRatio: Float = 0.66f
+)
 
 enum class LightingMood(val label: String, val tintHex: Long, val tintAlpha: Float) {
     DAYLIGHT("দিনের আলো", 0xFFFFFFFF, 0.0f),

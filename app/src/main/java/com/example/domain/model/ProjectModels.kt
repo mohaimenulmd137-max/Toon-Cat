@@ -12,6 +12,7 @@ data class StudioScene(
     val customGroundHex: Long? = null,
     val lighting: LightingMood = LightingMood.DAYLIGHT,
     val weather: WeatherType = WeatherType.CLEAR,
+    val proceduralSpec: ProceduralSceneSpec? = null,
     val durationMs: Long = 8000L,
     val characters: List<SceneCharacterInstance> = emptyList(),
     val props: List<SceneProp> = emptyList(),

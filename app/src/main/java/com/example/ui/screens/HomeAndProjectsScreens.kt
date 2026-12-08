@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SaveAs
 import androidx.compose.material.icons.filled.VideoFile
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -292,6 +293,49 @@ fun HomeScreen(
                     onClick = { onNavigate(StudioDestination.EXPORT_STUDIO) },
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+
+        // Separate Option Card: Real Stock Video Auto-Editor
+        item {
+            Card(
+                onClick = { onNavigate(StudioDestination.REAL_VIDEO_STUDIO) },
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.2.dp, StudioAmber.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+                    .testTag("home_real_video_btn")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        color = StudioAmber.copy(alpha = 0.18f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = StudioAmber, modifier = Modifier.size(26.dp))
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "রিয়েল ভিডিও অটো-এডিটর (আলাদা অপশন)",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = StudioAmber
+                        )
+                        Text(
+                            "আপনার লেখা অনুযায়ী অনলাইন থেকে ফ্রি বাস্তব ভিডিও খুঁজে, এডিট ও জোড়া লাগিয়ে MP4 বানান",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
 
@@ -779,7 +823,7 @@ private fun NewProjectDialog(
                 )
                 Text("শুরুর ব্যাকগ্রাউন্ড বেছে নিন", style = MaterialTheme.typography.labelMedium)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(SceneBackground.entries.filter { it != SceneBackground.CUSTOM_IMAGE }) { item ->
+                    items(SceneBackground.entries.filter { it != SceneBackground.CUSTOM_IMAGE && it != SceneBackground.DYNAMIC_PROCEDURAL }) { item ->
                         Surface(
                             onClick = { bg = item },
                             shape = RoundedCornerShape(8.dp),

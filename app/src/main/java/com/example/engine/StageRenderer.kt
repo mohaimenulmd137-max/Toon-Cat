@@ -78,7 +78,7 @@ object StageRenderer {
         canvas.translate(-width * 0.5f - cam.panX * width, -height * 0.5f - cam.panY * height)
 
         // 1. Background
-        drawBackground(canvas, width, height, scene, options.customBackgroundBitmap, fillPaint, strokePaint)
+        drawBackground(canvas, width, height, scene, evaluated.timeMs, options.customBackgroundBitmap, fillPaint, strokePaint)
 
         // 2. Interleaved Characters & Props sorted by zOrder
         data class DrawItem(val z: Int, val isChar: Boolean, val charEval: EvaluatedCharacter? = null, val propEval: EvaluatedProp? = null)
@@ -139,6 +139,7 @@ object StageRenderer {
         w: Float,
         h: Float,
         scene: StudioScene,
+        timeMs: Long,
         customBitmap: Bitmap?,
         fill: Paint,
         stroke: Paint
@@ -147,6 +148,22 @@ object StageRenderer {
             val srcRect = android.graphics.Rect(0, 0, customBitmap.width, customBitmap.height)
             val dstRect = RectF(0f, 0f, w, h)
             canvas.drawBitmap(customBitmap, srcRect, dstRect, fill)
+            return
+        }
+
+        val procSpec = scene.proceduralSpec
+        if (procSpec != null && scene.background == SceneBackground.DYNAMIC_PROCEDURAL) {
+            ProceduralWorldRenderer.drawProceduralWorld(
+                canvas = canvas,
+                w = w,
+                h = h,
+                spec = procSpec,
+                timeMs = timeMs,
+                customSkyHex = scene.customSkyHex,
+                customGroundHex = scene.customGroundHex,
+                fill = fill,
+                stroke = stroke
+            )
             return
         }
 

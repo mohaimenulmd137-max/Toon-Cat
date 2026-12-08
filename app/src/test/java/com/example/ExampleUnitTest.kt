@@ -807,4 +807,184 @@ class ExampleUnitTest {
         assertTrue(classScene.props.any { it.type == com.example.domain.model.PropType.BLACKBOARD })
         assertTrue(classScene.props.any { it.type == com.example.domain.model.PropType.SCHOOL_BENCH })
     }
+
+    @Test
+    fun `ten minute scene by scene movie screenplay builds consistent cast across scenes and scales to 600s`() {
+        val library = ProjectRepository.defaultCharacterLibrary()
+        val screenplay = """
+            চরিত্র:
+            আরিফ - নীল জ্যাকেট, হেলমেট, সাহসী
+            মায়া - লাল শাড়ি, হাসিখুশি
+            দৃশ্য ১: মহাকাশ ও চাঁদের মাটিতে রকেট লঞ্চপ্যাড
+            আরিফ: সাবধানে হাঁটবে এবং হাত ইশারা করবে।
+            মায়া: খুশিতে হাততালি দেবে ও কথা বলবে।
+            দৃশ্য ২: রাতে মরুভূমিতে পিরামিড ও তাঁবুতে আগুন জ্বলছে
+            আরিফ: আগুনের পাশে দাঁড়িয়ে গল্প করবে।
+            মায়া: অবাক হয়ে তাকাবে।
+            দৃশ্য ৩: আদালত কক্ষ
+            আরিফ: কথা বলবে।
+            মায়া: উত্তর দিবে।
+            দৃশ্য ৪: মসজিদ ও ঈদগাহ প্রাঙ্গণ
+            আরিফ: সালাম দিবে ও হাত নাড়বে।
+            মায়া: মুচকি হাসবে।
+            দৃশ্য ৫: চায়ের দোকানে বন্ধুদের আড্ডা
+            আরিফ: চা খাবে এবং গল্প করবে। পুরো ভিডিও ১০ মিনিট
+        """.trimIndent()
+
+        val built = com.example.engine.SmartVoiceDirectorEngine.buildStoryProjectFromVoice(screenplay, library)
+        val scenes = built.project.scenes
+
+        assertEquals(5, scenes.size)
+        assertEquals(600_000L, scenes.sumOf { it.durationMs })
+
+        // Verify আরিফ & মায়া keep identical characterId across every scene
+        val arifIds = scenes.flatMap { sc ->
+            sc.characters.filter { it.name == "আরিফ" }.map { it.characterId }
+        }.toSet()
+        val mayaIds = scenes.flatMap { sc ->
+            sc.characters.filter { it.name == "মায়া" }.map { it.characterId }
+        }.toSet()
+        assertEquals(1, arifIds.size)
+        assertEquals(1, mayaIds.size)
+
+        // Verify character look attributes persisted
+        val mayaModel = built.createdCharacters.first { it.name == "মায়া" }
+        assertEquals(com.example.domain.model.TopClothingStyle.SAREE, mayaModel.clothing.topStyle)
+        val arifModel = built.createdCharacters.first { it.name == "আরিফ" }
+        assertEquals(com.example.domain.model.TopClothingStyle.JACKET, arifModel.clothing.topStyle)
+
+        // Verify camera stays bounded & zero TTS/VOICE tracks
+        scenes.forEach { sc ->
+            val evalCam = AnimationEvaluator.evaluateScene(sc, sc.durationMs / 2L).camera
+            assertTrue(evalCam.zoom >= 1.0f)
+            assertTrue(
+                sc.audioClips.none {
+                    it.trackType == com.example.domain.model.AudioTrackType.DIALOGUE ||
+                        it.trackType == com.example.domain.model.AudioTrackType.VOICE
+                }
+            )
+        }
+    }
+
+    @Test
+    fun `offline procedural scene synthesizer creates custom unseen worlds for space desert court mosque and underwater`() {
+        val library = ProjectRepository.defaultCharacterLibrary()
+
+        val space = com.example.engine.ProceduralSceneSynthesizer.synthesizeFromDescription("মহাকাশ ও চাঁদের মাটিতে রকেট লঞ্চপ্যাড")
+        assertEquals(com.example.domain.model.CelestialType.SPACE_PLANETS, space.celestial)
+        assertEquals(com.example.domain.model.TerrainType.MOON_CRATERS, space.terrain)
+        assertTrue(com.example.domain.model.BackdropElement.ROCKET_LAUNCHPAD in space.backdropElements)
+        assertTrue(com.example.domain.model.AmbientDetail.TWINKLING_STARS in space.ambientDetails)
+
+        val desert = com.example.engine.ProceduralSceneSynthesizer.synthesizeFromDescription("রাতে মরুভূমিতে পিরামিড ও তাঁবুতে আগুন জ্বলছে")
+        assertEquals(com.example.domain.model.TerrainType.DESERT_DUNES, desert.terrain)
+        assertTrue(com.example.domain.model.BackdropElement.PYRAMIDS in desert.backdropElements)
+        assertTrue(com.example.domain.model.AmbientDetail.FLICKERING_FIRE in desert.ambientDetails)
+
+        val court = com.example.engine.ProceduralSceneSynthesizer.synthesizeFromDescription("আদালত কক্ষ ও বিচারকের কাঠগড়া")
+        assertEquals(com.example.domain.model.TerrainType.WOODEN_FLOOR, court.terrain)
+        assertTrue(com.example.domain.model.BackdropElement.COURTROOM_BENCH in court.backdropElements)
+
+        val mosque = com.example.engine.ProceduralSceneSynthesizer.synthesizeFromDescription("মসজিদ ও ঈদগাহ প্রাঙ্গণ")
+        assertTrue(com.example.domain.model.BackdropElement.MOSQUE_DOMES in mosque.backdropElements)
+
+        val underwater = com.example.engine.ProceduralSceneSynthesizer.synthesizeFromDescription("পানির নিচে গভীর সমুদ্র ও প্রবাল মাছ")
+        assertEquals(com.example.domain.model.TerrainType.UNDERWATER_SEABED, underwater.terrain)
+        assertTrue(com.example.domain.model.BackdropElement.CORAL_REEFS in underwater.backdropElements)
+        assertTrue(com.example.domain.model.AmbientDetail.RISING_BUBBLES in underwater.ambientDetails)
+
+        // Check voice environment command also synthesizes unseen worlds
+        val envCmd = com.example.engine.SmartVoiceDirectorEngine.interpretVoiceInput(
+            spokenText = "দৃশ্য আদালত কক্ষ করো",
+            mode = com.example.engine.VoiceDirectorMode.AUTO_SMART,
+            availableCharacters = library,
+            activeScene = null
+        )
+        assertTrue(envCmd is com.example.engine.VoiceControlAction.EnvironmentCommand)
+        val castCmd = envCmd as com.example.engine.VoiceControlAction.EnvironmentCommand
+        assertEquals(com.example.domain.model.SceneBackground.DYNAMIC_PROCEDURAL, castCmd.background)
+        assertTrue(castCmd.proceduralSpec != null)
+        assertTrue(com.example.domain.model.BackdropElement.COURTROOM_BENCH in castCmd.proceduralSpec!!.backdropElements)
+    }
+
+    @Test
+    fun `real video script planner splits multi-scene script translates visual keywords and scales up to 600s`() {
+        val script = """
+            দৃশ্য ১: মহাকাশ ও চাঁদের মাটিতে রকেট লঞ্চপ্যাড
+            দৃশ্য ২: নদীতে জাল ফেলে বেলে মাছ ধরছে জেলে
+            দৃশ্য ৩: চায়ের দোকানে গরম চা ঢালা ও আড্ডা
+            দৃশ্য ৪: স্কুলে শিক্ষিকা ক্লাসে ছাত্রদের পড়াচ্ছেন
+            দৃশ্য ৫: মরুভূমিতে সূর্যাস্ত ও পিরামিড। পুরো ভিডিও ১০ মিনিট
+        """.trimIndent()
+
+        val scenes = com.example.engine.RealVideoScriptPlanner.planScenesFromScript(script)
+        assertEquals(5, scenes.size)
+        assertEquals(600_000L, scenes.sumOf { it.targetDurationMs })
+
+        assertTrue(scenes[0].searchQueryEn.contains("space", ignoreCase = true) || scenes[0].searchQueryEn.contains("rocket", ignoreCase = true))
+        assertTrue(scenes[1].searchQueryEn.contains("river", ignoreCase = true) || scenes[1].searchQueryEn.contains("fish", ignoreCase = true))
+        assertTrue(scenes[2].searchQueryEn.contains("tea", ignoreCase = true))
+        assertTrue(scenes[3].searchQueryEn.contains("classroom", ignoreCase = true) || scenes[3].searchQueryEn.contains("teacher", ignoreCase = true))
+        assertTrue(scenes[4].searchQueryEn.contains("desert", ignoreCase = true) || scenes[4].searchQueryEn.contains("sunset", ignoreCase = true))
+
+        scenes.forEach { sc ->
+            assertTrue(sc.searchQueryEn.isNotBlank())
+            assertTrue(sc.fallbackQueriesEn.isNotEmpty())
+            assertTrue(sc.targetDurationMs >= 3_000L)
+        }
+
+        // Also check explicit override duration (e.g. 60s)
+        val scenes60 = com.example.engine.RealVideoScriptPlanner.planScenesFromScript(
+            rawScript = "গ্রামে সকালের রোদ, তারপর বাজারে কেনাকাটা",
+            requestedTotalDurationMs = 60_000L
+        )
+        assertEquals(2, scenes60.size)
+        assertEquals(60_000L, scenes60.sumOf { it.targetDurationMs })
+    }
+
+    @Test
+    fun `real video assembler writes valid PCM16 RIFF WAV header and audio data`() {
+        val tempWav = java.io.File.createTempFile("bgm_test_", ".wav")
+        try {
+            val samples = ShortArray(1000) { i -> ((i * 37) % 10000).toShort() }
+            com.example.engine.RealVideoAssemblerEngine.writePcm16WavFile(
+                outFile = tempWav,
+                samples = samples,
+                sampleRate = 22050
+            )
+            val bytes = tempWav.readBytes()
+            assertEquals(44 + samples.size * 2, bytes.size)
+            assertEquals("RIFF", String(bytes.copyOfRange(0, 4), Charsets.US_ASCII))
+            assertEquals("WAVE", String(bytes.copyOfRange(8, 12), Charsets.US_ASCII))
+            assertEquals("fmt ", String(bytes.copyOfRange(12, 16), Charsets.US_ASCII))
+            assertEquals("data", String(bytes.copyOfRange(36, 40), Charsets.US_ASCII))
+        } finally {
+            tempWav.delete()
+        }
+    }
+
+    @Test
+    fun `real video quality dimensions stay even across aspect ratios and all music moods resolve in catalog`() {
+        com.example.domain.model.RealVideoQuality.entries.forEach { quality ->
+            com.example.domain.model.ExportAspectRatio.entries.forEach { aspect ->
+                val (w, h) = quality.dimensionsFor(aspect)
+                assertTrue(w >= 480 && h >= 480)
+                assertEquals(0, w % 2)
+                assertEquals(0, h % 2)
+            }
+        }
+
+        com.example.domain.model.RealVideoMusicMood.entries.forEach { mood ->
+            val assetId = mood.assetId
+            if (assetId != null) {
+                val asset = com.example.engine.SoundLibraryCatalog.findById(assetId)
+                assertTrue("Missing built-in BGM asset for $mood: $assetId", asset != null)
+                val samples = com.example.engine.ProceduralSoundSynthesizer.synthesizeSamples(asset!!)
+                assertTrue(samples.isNotEmpty())
+                assertTrue(samples.any { it != 0.toShort() })
+            }
+        }
+    }
 }
+
+

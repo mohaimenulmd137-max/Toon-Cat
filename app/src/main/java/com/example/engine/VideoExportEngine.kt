@@ -368,7 +368,7 @@ object VideoExportEngine {
         }
     }
 
-    private fun saveMp4ToDeviceGallery(context: Context, file: File): Uri? {
+    fun saveMp4ToDeviceGallery(context: Context, file: File): Uri? {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {

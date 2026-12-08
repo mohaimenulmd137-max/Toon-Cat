@@ -586,7 +586,8 @@ fun SceneStudioPanel(
     onAddScene: (String, SceneBackground) -> Unit,
     onSaveSceneTemplate: () -> Unit,
     onUpdateEnvironment: (SceneBackground?, LightingMood?, WeatherType?, Long?, Long?, Long?) -> Unit,
-    onImportBackgroundUri: (Uri) -> Unit
+    onImportBackgroundUri: (Uri) -> Unit,
+    onSynthesizeCustomScene: (String) -> Unit = {}
 ) {
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -638,7 +639,7 @@ fun SceneStudioPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("${SceneBackground.entries.size - 1}টি দৃশ্যের ব্যাকগ্রাউন্ড", style = MaterialTheme.typography.titleSmall)
+                Text("${SceneBackground.entries.size - 2}টি দৃশ্যের ব্যাকগ্রাউন্ড", style = MaterialTheme.typography.titleSmall)
                 Button(
                     onClick = {
                         photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -663,7 +664,9 @@ fun SceneStudioPanel(
             Spacer(Modifier.height(6.dp))
             val filteredBgs = remember(bgCategory) {
                 SceneBackground.entries.filter {
-                    it != SceneBackground.CUSTOM_IMAGE && (bgCategory == "সব" || it.category == bgCategory)
+                    it != SceneBackground.CUSTOM_IMAGE &&
+                        it != SceneBackground.DYNAMIC_PROCEDURAL &&
+                        (bgCategory == "সব" || it.category == bgCategory)
                 }
             }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -673,6 +676,80 @@ fun SceneStudioPanel(
                         onClick = { onUpdateEnvironment(bg, null, null, null, null, null) },
                         label = { Text(bg.label) }
                     )
+                }
+            }
+        }
+
+        item {
+            var customWorldPrompt by remember(activeScene.id) {
+                mutableStateOf(activeScene.proceduralSpec?.themeLabel ?: "")
+            }
+            val quickWorlds = remember {
+                listOf(
+                    "মহাকাশে রকেট ও চাঁদের দেশ",
+                    "মরুভূমিতে পিরামিড ও ক্যাম্পফায়ার",
+                    "আদালত ও বিচারকের কক্ষ",
+                    "মসজিদ ও ঈদগাহ প্রাঙ্গণ",
+                    "পানির নিচে প্রবাল ও মাছ"
+                )
+            }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = StudioCyan, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "নিজের কথায় যেকোনো অদেখা দৃশ্য আঁকুন (অফলাইন AI)",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = StudioCyan
+                        )
+                    }
+                    if (activeScene.background == SceneBackground.DYNAMIC_PROCEDURAL && activeScene.proceduralSpec != null) {
+                        Text(
+                            "বর্তমান কাস্টম দৃশ্য: ${activeScene.proceduralSpec.themeLabel}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = StudioMint
+                        )
+                    }
+                    OutlinedTextField(
+                        value = customWorldPrompt,
+                        onValueChange = { customWorldPrompt = it },
+                        label = { Text("যেকোনো জায়গার বর্ণনা লিখুন (যেমন: মঙ্গল গ্রহে রকেট, আগ্নেয়গিরি, তুষার পাহাড়)") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("procedural_scene_input")
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(quickWorlds) { sample ->
+                            FilterChip(
+                                selected = false,
+                                onClick = {
+                                    customWorldPrompt = sample
+                                    onSynthesizeCustomScene(sample)
+                                },
+                                label = { Text(sample, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
+                    Button(
+                        onClick = { onSynthesizeCustomScene(customWorldPrompt) },
+                        enabled = customWorldPrompt.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(containerColor = StudioCyan, contentColor = StudioObsidian),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("procedural_scene_generate_btn")
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("অ্যাপের ভেতর নিজস্ব দৃশ্য তৈরি করুন")
+                    }
                 }
             }
         }
@@ -710,8 +787,8 @@ fun SceneStudioPanel(
         item {
             LabeledSlider(
                 label = "দৃশ্যের সময়কাল",
-                value = (activeScene.durationMs / 1000f).coerceIn(3f, 90f),
-                range = 3f..90f,
+                value = (activeScene.durationMs / 1000f).coerceIn(3f, 600f),
+                range = 3f..600f,
                 valueFormat = { "${it.toInt()} সে." }
             ) { sec ->
                 onUpdateEnvironment(null, null, null, (sec * 1000L).toLong(), null, null)

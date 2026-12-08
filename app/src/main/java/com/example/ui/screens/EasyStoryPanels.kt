@@ -102,7 +102,7 @@ fun EasyStoryBuilderPanel(
     }
     var selectedPreset by remember { mutableStateOf(MotionPreset.WALK) }
     var actionDirection by remember { mutableIntStateOf(1) }
-    val sceneMaxSec = ((scene.durationMs / 1000f).coerceAtLeast(30f)).coerceAtMost(360f)
+    val sceneMaxSec = ((scene.durationMs / 1000f).coerceAtLeast(30f)).coerceAtMost(600f)
     var startSec by remember(scene.id) { mutableFloatStateOf(0f) }
     var endSec by remember(scene.id) { mutableFloatStateOf(4f.coerceAtMost(sceneMaxSec)) }
     var silentLipTalk by remember { mutableStateOf(false) }
@@ -127,7 +127,7 @@ fun EasyStoryBuilderPanel(
         if (tabIdx == 0) {
             val orderedBgs = remember {
                 SceneBackground.entries
-                    .filter { it != SceneBackground.CUSTOM_IMAGE }
+                    .filter { it != SceneBackground.CUSTOM_IMAGE && it != SceneBackground.DYNAMIC_PROCEDURAL }
                     .sortedByDescending { it.category == "বাংলাদেশ" }
             }
             LazyColumn(

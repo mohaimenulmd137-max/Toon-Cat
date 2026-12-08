@@ -37,7 +37,12 @@ import com.example.domain.model.KeyframeTargetType
 import com.example.domain.model.LightingMood
 import com.example.domain.model.MotionClip
 import com.example.domain.model.MotionPreset
+import com.example.domain.model.PlannedRealScene
+import com.example.domain.model.ProceduralSceneSpec
 import com.example.domain.model.PropType
+import com.example.domain.model.RealVideoBuildState
+import com.example.domain.model.RealVideoMusicMood
+import com.example.domain.model.RealVideoQuality
 import com.example.domain.model.RigControlMode
 import com.example.domain.model.RigJoint
 import com.example.domain.model.SavedPose
@@ -93,6 +98,7 @@ enum class StudioDestination(val label: String) {
     AUDIO_STUDIO("অডিও"),
     CAMERA_STUDIO("ক্যামেরা"),
     TIMELINE_EDITOR("টাইমলাইন"),
+    REAL_VIDEO_STUDIO("রিয়েল ভিডিও"),
     EXPORT_STUDIO("এক্সপোর্ট"),
     SETTINGS("সেটিংস")
 }
@@ -209,6 +215,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val _exportState = MutableStateFlow<ExportUiState>(ExportUiState.Idle)
     val exportState: StateFlow<ExportUiState> = _exportState.asStateFlow()
 
+    private val _realVideoState = MutableStateFlow<RealVideoBuildState>(RealVideoBuildState.Idle)
+    val realVideoState: StateFlow<RealVideoBuildState> = _realVideoState.asStateFlow()
+
     private val _aiState = MutableStateFlow<AiGeneratorUiState>(AiGeneratorUiState.Idle)
     val aiState: StateFlow<AiGeneratorUiState> = _aiState.asStateFlow()
 
@@ -235,6 +244,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private var playbackJob: Job? = null
     private var exportJob: Job? = null
+    private var realVideoJob: Job? = null
     private var autosaveJob: Job? = null
 
     init {
@@ -755,7 +765,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 next = next.copy(cameraCuts = (next.cameraCuts + cut).sortedBy { it.startTimeMs })
             }
-            next.copy(durationMs = maxOf(next.durationMs, end + 500L).coerceAtMost(360_000L))
+            next.copy(durationMs = maxOf(next.durationMs, end + 500L).coerceAtMost(600_000L))
         }
         _selectedCharInstanceId.value = characterInstanceId
         _playheadMs.value = start
@@ -768,18 +778,42 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         weather: WeatherType? = null,
         durationMs: Long? = null,
         skyColorHex: Long? = null,
-        groundColorHex: Long? = null
+        groundColorHex: Long? = null,
+        proceduralSpec: ProceduralSceneSpec? = null
     ) {
         updateActiveScene { s ->
+            val nextBg = when {
+                proceduralSpec != null -> SceneBackground.DYNAMIC_PROCEDURAL
+                background != null -> background
+                else -> s.background
+            }
+            val nextSpec = when {
+                proceduralSpec != null -> proceduralSpec
+                background != null && background != SceneBackground.DYNAMIC_PROCEDURAL -> null
+                else -> s.proceduralSpec
+            }
             s.copy(
-                background = background ?: s.background,
+                background = nextBg,
+                proceduralSpec = nextSpec,
                 lighting = lighting ?: s.lighting,
                 weather = weather ?: s.weather,
-                durationMs = durationMs?.coerceIn(2000L, 360_000L) ?: s.durationMs,
+                durationMs = durationMs?.coerceIn(2000L, 600_000L) ?: s.durationMs,
                 customSkyHex = skyColorHex ?: s.customSkyHex,
                 customGroundHex = groundColorHex ?: s.customGroundHex
             )
         }
+    }
+
+    fun synthesizeCustomProceduralBackground(description: String) {
+        val trimmed = description.trim()
+        if (trimmed.isBlank()) return
+        val scene = _activeProject.value?.activeScene ?: return
+        val spec = com.example.engine.ProceduralSceneSynthesizer.synthesizeFromDescription(trimmed, scene.lighting)
+        updateSceneEnvironment(
+            background = SceneBackground.DYNAMIC_PROCEDURAL,
+            proceduralSpec = spec
+        )
+        showNotice("অফলাইন AI '${spec.themeLabel}' দৃশ্যটি নিজেই এঁকে ফেলেছে!")
     }
 
     fun importCustomBackgroundUri(uri: Uri) {
@@ -2568,10 +2602,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 updateSceneEnvironment(
                     background = action.background,
                     lighting = action.lighting,
-                    weather = action.weather
+                    weather = action.weather,
+                    proceduralSpec = action.proceduralSpec
                 )
                 val changes = listOfNotNull(
-                    action.background?.label,
+                    action.proceduralSpec?.themeLabel ?: action.background?.label,
                     action.lighting?.label,
                     action.weather?.label
                 ).joinToString(" • ")
@@ -3276,5 +3311,154 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         showNotice("কপি করতে যেকোনো ক্লিপে ট্যাপ করুন")
+    }
+
+    // --- Real Stock Video Auto-Editor Mode ---
+
+    fun searchAndPrepareRealVideo(
+        script: String,
+        quality: RealVideoQuality,
+        aspectRatio: ExportAspectRatio,
+        musicMood: RealVideoMusicMood,
+        requestedDurationSec: Int?,
+        autoStitchImmediately: Boolean
+    ) {
+        realVideoJob?.cancel()
+        realVideoJob = viewModelScope.launch {
+            try {
+                _realVideoState.value = RealVideoBuildState.Searching(0.05f, "স্ক্রিপ্ট বিশ্লেষণ ও দৃশ্য পরিকল্পনা হচ্ছে...")
+                val planned = com.example.engine.RealVideoScriptPlanner.planScenesFromScript(
+                    rawScript = script,
+                    requestedTotalDurationMs = requestedDurationSec?.let { it * 1000L }
+                )
+                val resolved = mutableListOf<PlannedRealScene>()
+                planned.forEachIndexed { idx, scene ->
+                    val pct = 0.10f + 0.80f * (idx.toFloat() / planned.size.coerceAtLeast(1))
+                    _realVideoState.value = RealVideoBuildState.Searching(
+                        progress = pct,
+                        status = "দৃশ্য ${idx + 1}/${planned.size}: '${scene.searchQueryEn}' ফ্রি ভিডিও খোঁজা হচ্ছে..."
+                    )
+                    val clips = com.example.engine.StockVideoRepository.searchStockMediaForScene(
+                        primaryQuery = scene.searchQueryEn,
+                        fallbackQueries = scene.fallbackQueriesEn,
+                        quality = quality,
+                        aspectRatio = aspectRatio
+                    )
+                    resolved += scene.copy(candidates = clips, selectedIndex = 0)
+                }
+
+                val matchedCount = resolved.count { it.candidates.isNotEmpty() }
+                if (matchedCount == 0) {
+                    _realVideoState.value = RealVideoBuildState.Error(
+                        message = "অনলাইন থেকে এই মুহূর্তে কোনো ফ্রি ভিডিও পাওয়া যায়নি। ইন্টারনেট সংযোগ বা অন্য দৃশ্যের বর্ণনা দিয়ে চেষ্টা করুন।",
+                        scenes = resolved
+                    )
+                    return@launch
+                }
+
+                if (autoStitchImmediately) {
+                    runRealVideoAssembly(
+                        scenes = resolved,
+                        quality = quality,
+                        aspectRatio = aspectRatio,
+                        musicMood = musicMood,
+                        projectTitle = script.take(28)
+                    )
+                } else {
+                    _realVideoState.value = RealVideoBuildState.ReadyToStitch(
+                        scenes = resolved,
+                        infoText = "${resolved.size}টি দৃশ্যের মধ্যে ${matchedCount}টির জন্য ফ্রি স্টক ভিডিও পাওয়া গেছে!"
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                _realVideoState.value = RealVideoBuildState.Idle
+            } catch (e: Exception) {
+                _realVideoState.value = RealVideoBuildState.Error(
+                    message = e.localizedMessage ?: "রিয়েল ভিডিও খোঁজায় সমস্যা হয়েছে"
+                )
+            }
+        }
+    }
+
+    fun cycleRealSceneCandidate(sceneIdx: Int) {
+        val current = _realVideoState.value
+        if (current is RealVideoBuildState.ReadyToStitch) {
+            val updated = current.scenes.mapIndexed { idx, sc ->
+                if (idx == sceneIdx && sc.candidates.isNotEmpty()) {
+                    sc.copy(selectedIndex = (sc.selectedIndex + 1) % sc.candidates.size)
+                } else sc
+            }
+            _realVideoState.value = current.copy(scenes = updated)
+        }
+    }
+
+    fun stitchPreparedRealVideo(
+        scenes: List<PlannedRealScene>,
+        quality: RealVideoQuality,
+        aspectRatio: ExportAspectRatio,
+        musicMood: RealVideoMusicMood,
+        title: String
+    ) {
+        realVideoJob?.cancel()
+        realVideoJob = viewModelScope.launch {
+            runRealVideoAssembly(scenes, quality, aspectRatio, musicMood, title)
+        }
+    }
+
+    private suspend fun runRealVideoAssembly(
+        scenes: List<PlannedRealScene>,
+        quality: RealVideoQuality,
+        aspectRatio: ExportAspectRatio,
+        musicMood: RealVideoMusicMood,
+        projectTitle: String
+    ) {
+        try {
+            _realVideoState.value = RealVideoBuildState.Assembling(
+                progress = 0.05f,
+                status = "ভিডিও ডাউনলোড শুরু হচ্ছে...",
+                scenes = scenes
+            )
+            val result = com.example.engine.RealVideoAssemblerEngine.assembleAndExportRealVideo(
+                context = getApplication(),
+                scenes = scenes,
+                quality = quality,
+                aspectRatio = aspectRatio,
+                musicMood = musicMood,
+                projectTitle = projectTitle
+            ) { pct, msg ->
+                _realVideoState.value = RealVideoBuildState.Assembling(pct, msg, scenes)
+            }
+            _realVideoState.value = RealVideoBuildState.Completed(scenes, result)
+            showNotice("রিয়েল ভিডিও সফলভাবে তৈরি ও গ্যালারিতে সেভ হয়েছে!")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            _realVideoState.value = RealVideoBuildState.ReadyToStitch(scenes, "জোড়া লাগানো বাতিল করা হয়েছে")
+        } catch (e: Exception) {
+            _realVideoState.value = RealVideoBuildState.Error(
+                message = e.localizedMessage ?: "রিয়েল ভিডিও এডিট করতে সমস্যা হয়েছে",
+                scenes = scenes
+            )
+        }
+    }
+
+    fun saveRealVideoToGalleryNow(result: com.example.engine.ExportResult) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val uri = com.example.engine.VideoExportEngine.saveMp4ToDeviceGallery(getApplication(), result.localFile)
+            if (uri != null) {
+                showNotice("ভিডিও ডিভাইসের গ্যালারিতে (Movies/ToonMotion Studio) ডাউনলোড হয়েছে!")
+            } else {
+                showNotice("ফাইলটি অ্যাপ স্টোরেজে (${result.localFile.name}) সেভ আছে; শেয়ার বাটনেও নিতে পারেন।")
+            }
+        }
+    }
+
+    fun cancelRealVideoJob() {
+        realVideoJob?.cancel()
+        _realVideoState.value = RealVideoBuildState.Idle
+        showNotice("রিয়েল ভিডিও প্রক্রিয়া বাতিল হয়েছে")
+    }
+
+    fun resetRealVideoState() {
+        realVideoJob?.cancel()
+        _realVideoState.value = RealVideoBuildState.Idle
     }
 }

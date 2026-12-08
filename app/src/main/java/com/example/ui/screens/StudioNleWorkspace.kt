@@ -341,6 +341,7 @@ fun StudioNleWorkspace(
     onDeleteScene: (Int) -> Unit = {},
     isVoiceListening: Boolean = false,
     onOpenVoiceDirector: () -> Unit = {},
+    onSynthesizeCustomScene: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var activeSheet by remember { mutableStateOf(NleSheet.NONE) }
@@ -1793,7 +1794,8 @@ fun StudioNleWorkspace(
                             onAddScene = onAddScene,
                             onSaveSceneTemplate = onSaveSceneTemplate,
                             onUpdateEnvironment = onUpdateEnvironment,
-                            onImportBackgroundUri = onImportBackgroundUri
+                            onImportBackgroundUri = onImportBackgroundUri,
+                            onSynthesizeCustomScene = onSynthesizeCustomScene
                         )
                         NleSheet.CAMERA -> CameraStudioPanel(
                             scene = scene,

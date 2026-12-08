@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,6 +70,7 @@ import com.example.ui.screens.CharacterStudioScreen
 import com.example.ui.screens.ExportStudioScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.ProjectsScreen
+import com.example.ui.screens.RealVideoStudioScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StudioNleWorkspace
 import com.example.ui.theme.NleBackground
@@ -104,6 +106,7 @@ fun ToonMotionApp(viewModel: StudioViewModel = viewModel()) {
     val customBgBitmap by viewModel.customBgBitmap.collectAsStateWithLifecycle()
     val customCharacterBitmaps by viewModel.customCharacterBitmaps.collectAsStateWithLifecycle()
     val exportState by viewModel.exportState.collectAsStateWithLifecycle()
+    val realVideoState by viewModel.realVideoState.collectAsStateWithLifecycle()
     val aiState by viewModel.aiState.collectAsStateWithLifecycle()
     val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
     val canRedo by viewModel.canRedo.collectAsStateWithLifecycle()
@@ -287,6 +290,36 @@ fun ToonMotionApp(viewModel: StudioViewModel = viewModel()) {
                                     }
                                 )
                             }
+                            StudioDestination.REAL_VIDEO_STUDIO -> {
+                                RealVideoStudioScreen(
+                                    buildState = realVideoState,
+                                    onSearchOnly = { script, q, ar, durSec ->
+                                        viewModel.searchAndPrepareRealVideo(
+                                            script = script,
+                                            quality = q,
+                                            aspectRatio = ar,
+                                            musicMood = com.example.domain.model.RealVideoMusicMood.AMBIENT,
+                                            requestedDurationSec = durSec,
+                                            autoStitchImmediately = false
+                                        )
+                                    },
+                                    onAutoBuildAndStitch = { script, q, ar, mood, durSec ->
+                                        viewModel.searchAndPrepareRealVideo(
+                                            script = script,
+                                            quality = q,
+                                            aspectRatio = ar,
+                                            musicMood = mood,
+                                            requestedDurationSec = durSec,
+                                            autoStitchImmediately = true
+                                        )
+                                    },
+                                    onStitchPrepared = viewModel::stitchPreparedRealVideo,
+                                    onCycleSceneCandidate = viewModel::cycleRealSceneCandidate,
+                                    onSaveToGallery = viewModel::saveRealVideoToGalleryNow,
+                                    onCancel = viewModel::cancelRealVideoJob,
+                                    onReset = viewModel::resetRealVideoState
+                                )
+                            }
                             StudioDestination.EXPORT_STUDIO -> {
                                 ExportStudioScreen(
                                     project = activeProject,
@@ -441,7 +474,8 @@ fun ToonMotionApp(viewModel: StudioViewModel = viewModel()) {
                                         onDuplicateScene = viewModel::duplicateActiveScene,
                                         onDeleteScene = viewModel::deleteSceneAt,
                                         isVoiceListening = voiceListenState.isListening,
-                                        onOpenVoiceDirector = { showVoiceDirectorSheet = true }
+                                        onOpenVoiceDirector = { showVoiceDirectorSheet = true },
+                                        onSynthesizeCustomScene = viewModel::synthesizeCustomProceduralBackground
                                     )
                                 }
                             }
@@ -478,8 +512,8 @@ private data class NavItem(
 
 private val PrimaryNavItems = listOf(
     NavItem(StudioDestination.HOME, "হোম", Icons.Default.Home),
+    NavItem(StudioDestination.ANIMATION_STUDIO, "কার্টুন", Icons.Default.Animation),
+    NavItem(StudioDestination.REAL_VIDEO_STUDIO, "রিয়েল ভিডিও", Icons.Default.VideoLibrary),
     NavItem(StudioDestination.CHARACTER_STUDIO, "ক্যারেক্টার", Icons.Default.Person),
-    NavItem(StudioDestination.ANIMATION_STUDIO, "স্টুডিও", Icons.Default.Animation),
-    NavItem(StudioDestination.EXPORT_STUDIO, "এক্সপোর্ট", Icons.Default.Movie),
-    NavItem(StudioDestination.PROJECTS, "প্রজেক্টস", Icons.Default.Folder)
+    NavItem(StudioDestination.EXPORT_STUDIO, "এক্সপোর্ট", Icons.Default.Movie)
 )
