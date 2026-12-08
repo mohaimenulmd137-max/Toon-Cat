@@ -281,6 +281,30 @@ object AnimationEvaluator {
                         py = host.y - 0.27f * host.scale
                         pRot += if (host.facingRight) -18f else 18f
                     }
+                    prop.type == PropType.WEIGHING_SCALE -> {
+                        val sway = sin(timeMs * 0.0085f) * 9f
+                        px = host.x + (if (host.facingRight) 0.068f else -0.068f) * host.scale
+                        py = host.y - 0.20f * host.scale
+                        pRot += sway
+                    }
+                    prop.type == PropType.TEA_KETTLE && activeHostMotion?.preset == MotionPreset.POUR_TEA -> {
+                        val cycle = ((sin(((timeMs - activeHostMotion.startTimeMs) / 480.0) * PI) + 1.0) * 0.5).toFloat()
+                        px = host.x + (if (host.facingRight) 0.062f else -0.062f) * host.scale
+                        py = host.y - (0.19f + cycle * 0.04f) * host.scale
+                        pRot += (if (host.facingRight) 36f else -36f) * cycle
+                    }
+                    (prop.type == PropType.FISHING_NET || prop.type == PropType.FISHING_ROD) && activeHostMotion?.preset == MotionPreset.CAST_FISHING_NET -> {
+                        val progress = ((timeMs - activeHostMotion.startTimeMs).toFloat() /
+                            (activeHostMotion.endTimeMs - activeHostMotion.startTimeMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                        val swing = sin(progress * PI.toFloat())
+                        px = host.x + (if (host.facingRight) 0.085f else -0.085f) * host.scale + (if (host.facingRight) 0.05f else -0.05f) * swing
+                        py = host.y - (0.15f + 0.06f * swing) * host.scale
+                        pRot += (if (host.facingRight) 34f else -34f) * swing
+                    }
+                    prop.type == PropType.BAG -> {
+                        px = host.x + (if (host.facingRight) 0.048f else -0.048f) * host.scale
+                        py = host.y - 0.08f * host.scale
+                    }
                     else -> {
                         px = host.x + handOffset.first
                         py = host.y + handOffset.second
@@ -1192,6 +1216,97 @@ object AnimationEvaluator {
                     ).copy(hipOffsetY = pant * 0.015f)
                 )
             }
+            MotionPreset.WEIGH_GOODS -> {
+                val balance = sin(elapsedSec * 4.2f) * 8f
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.TORSO to 6f,
+                        RigJoint.HEAD to (10f + balance * 0.3f),
+                        RigJoint.UPPER_ARM_R to (-92f + balance),
+                        RigJoint.LOWER_ARM_R to -14f,
+                        RigJoint.UPPER_ARM_L to 26f,
+                        RigJoint.LOWER_ARM_L to (-38f - balance)
+                    )
+                )
+            }
+            MotionPreset.PACK_INTO_BAG -> {
+                val scoop = sin(elapsedSec * 5.0f)
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.TORSO to (16f + abs(scoop) * 14f),
+                        RigJoint.HEAD to 14f,
+                        RigJoint.UPPER_ARM_R to (-52f + scoop * 34f),
+                        RigJoint.LOWER_ARM_R to (-42f - abs(scoop) * 24f),
+                        RigJoint.UPPER_ARM_L to 32f,
+                        RigJoint.LOWER_ARM_L to -48f
+                    ).copy(hipOffsetY = abs(scoop) * 0.028f)
+                )
+            }
+            MotionPreset.PAY_MONEY -> {
+                val extend = sin(progress * PI.toFloat())
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.UPPER_ARM_R to (-76f * extend),
+                        RigJoint.LOWER_ARM_R to (-18f * extend),
+                        RigJoint.TORSO to 8f * extend,
+                        RigJoint.HEAD to 6f * extend
+                    )
+                )
+            }
+            MotionPreset.CAST_FISHING_NET -> {
+                val sweep = sin(progress * PI.toFloat() * 1.4f)
+                val pull = cos(elapsedSec * 4.0f) * 12f
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.TORSO to (14f * sweep),
+                        RigJoint.HEAD to (6f + pull * 0.25f),
+                        RigJoint.UPPER_ARM_R to (-118f + sweep * 72f + pull),
+                        RigJoint.LOWER_ARM_R to -22f,
+                        RigJoint.UPPER_ARM_L to (56f - sweep * 40f),
+                        RigJoint.LOWER_ARM_L to -32f,
+                        RigJoint.UPPER_LEG_L to -16f,
+                        RigJoint.UPPER_LEG_R to 18f
+                    ).copy(hipOffsetY = abs(sweep) * 0.02f)
+                )
+            }
+            MotionPreset.POUR_TEA -> {
+                val pour = (sin(elapsedSec * 4.2f) + 1f) * 0.5f
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.TORSO to 6f,
+                        RigJoint.HEAD to 12f,
+                        RigJoint.UPPER_ARM_R to (-94f - pour * 18f),
+                        RigJoint.LOWER_ARM_R to (-24f - pour * 14f),
+                        RigJoint.UPPER_ARM_L to 42f,
+                        RigJoint.LOWER_ARM_L to -62f
+                    )
+                )
+            }
+            MotionPreset.TEACH_BOARD -> {
+                val gesture = sin(elapsedSec * 3.6f) * 16f
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.HEAD to (sin(elapsedSec * 2.4f) * 5f),
+                        RigJoint.TORSO to 4f,
+                        RigJoint.UPPER_ARM_R to (-110f + gesture),
+                        RigJoint.LOWER_ARM_R to -16f,
+                        RigJoint.UPPER_ARM_L to (28f - gesture * 0.5f),
+                        RigJoint.LOWER_ARM_L to -44f
+                    )
+                )
+            }
+            MotionPreset.GREET_SALAM -> {
+                val bow = sin(progress * PI.toFloat())
+                MotionDelta(
+                    pose = mapPose(
+                        RigJoint.HEAD to (11f * bow),
+                        RigJoint.TORSO to (7f * bow),
+                        RigJoint.UPPER_ARM_R to (-118f * bow),
+                        RigJoint.LOWER_ARM_R to (-112f * bow),
+                        RigJoint.UPPER_ARM_L to 12f
+                    )
+                )
+            }
         }
     }
 
@@ -1203,7 +1318,8 @@ object AnimationEvaluator {
         MotionPreset.EMOTION_SURPRISED -> FacialExpression.SURPRISED
         MotionPreset.EMOTION_CONFUSED -> FacialExpression.CONFUSED
         MotionPreset.EMOTION_SHY -> FacialExpression.SHY
-        MotionPreset.WAVE, MotionPreset.CLAP, MotionPreset.TALK_SILENT -> FacialExpression.SMILE
+        MotionPreset.WAVE, MotionPreset.CLAP, MotionPreset.TALK_SILENT,
+        MotionPreset.GREET_SALAM, MotionPreset.POUR_TEA, MotionPreset.TEACH_BOARD -> FacialExpression.SMILE
         else -> null
     }
 

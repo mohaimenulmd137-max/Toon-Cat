@@ -69,6 +69,13 @@ enum class MotionPreset(
     CLOSE_DOOR("দরজা বন্ধ করা", MotionCategory.ACTIONS, 1600L),
     THROW("ছুড়ে মারা", MotionCategory.ACTIONS, 1200L),
     CATCH("লুফে নেওয়া", MotionCategory.ACTIONS, 1200L),
+    WEIGH_GOODS("দাঁড়িপাল্লায় মাপা", MotionCategory.ACTIONS, 2400L),
+    PACK_INTO_BAG("ব্যাগে তোলা / ভরা", MotionCategory.ACTIONS, 2000L),
+    PAY_MONEY("টাকা দেওয়া-নেওয়া", MotionCategory.ACTIONS, 1600L),
+    CAST_FISHING_NET("জাল ফেলা ও মাছ ধরা", MotionCategory.ACTIONS, 2600L),
+    POUR_TEA("চা বানানো ও ঢালা", MotionCategory.ACTIONS, 2200L),
+    TEACH_BOARD("বোর্ডে দেখিয়ে পড়ানো", MotionCategory.ACTIONS, 2800L),
+    GREET_SALAM("সালাম / আদাব দেওয়া", MotionCategory.UPPER_BODY, 1600L),
 
     // Dance
     SIMPLE_DANCE("সহজ নাচ", MotionCategory.DANCE, 2400L),
@@ -134,7 +141,12 @@ enum class InteractionPreset(val label: String) {
     ARGUING("তর্ক করা"),
     POINTING_AT("দেখিয়ে দেওয়া"),
     LOOKING_AT("তাকিয়ে থাকা"),
-    REACTING_TO_DIALOGUE("কথায় প্রতিক্রিয়া")
+    REACTING_TO_DIALOGUE("কথায় প্রতিক্রিয়া"),
+    PACKET_HANDOFF("হাতে প্যাকেট দেওয়া-নেওয়া"),
+    MARKET_BUY_WEIGH("দাঁড়িপাল্লায় মেপে সবজি কেনা ও ব্যাগ"),
+    TEA_SERVE("চা বানিয়ে কাপে দেওয়া"),
+    FISH_SELL("মাছ মেপে বিক্রি ও ব্যাগ"),
+    CLASSROOM_TEACH_QA("শিক্ষক পড়ানো ও ছাত্রের উত্তর")
 }
 
 @JsonClass(generateAdapter = true)

@@ -1956,6 +1956,137 @@ object StageRenderer {
                 canvas.drawLine(-size * 1.25f, -size * 0.55f, size * 1.25f, -size * 0.55f, stroke)
                 canvas.drawLine(-size * 1.25f, size * 0.15f, size * 1.25f, size * 0.15f, stroke)
             }
+            PropType.WEIGHING_SCALE -> {
+                // ঐতিহ্যবাহী দুই পাল্লার দাঁড়িপাল্লা
+                stroke.color = 0xFF475569.toInt()
+                stroke.strokeWidth = 3.5f
+                canvas.drawLine(0f, -size * 0.60f, 0f, -size * 0.36f, stroke)
+                canvas.drawLine(-size * 0.72f, -size * 0.36f, size * 0.72f, -size * 0.36f, stroke)
+                stroke.strokeWidth = 2f
+                // Left chains + pan
+                canvas.drawLine(-size * 0.70f, -size * 0.36f, -size * 0.92f, size * 0.18f, stroke)
+                canvas.drawLine(-size * 0.70f, -size * 0.36f, -size * 0.48f, size * 0.18f, stroke)
+                // Right chains + pan
+                canvas.drawLine(size * 0.70f, -size * 0.36f, size * 0.48f, size * 0.18f, stroke)
+                canvas.drawLine(size * 0.70f, -size * 0.36f, size * 0.92f, size * 0.18f, stroke)
+                fill.color = 0xFFD97706.toInt()
+                canvas.drawArc(RectF(-size * 0.96f, size * 0.08f, -size * 0.44f, size * 0.34f), 0f, 180f, true, fill)
+                canvas.drawArc(RectF(-size * 0.96f, size * 0.08f, -size * 0.44f, size * 0.34f), 0f, 180f, true, stroke)
+                canvas.drawArc(RectF(size * 0.44f, size * 0.08f, size * 0.96f, size * 0.34f), 0f, 180f, true, fill)
+                canvas.drawArc(RectF(size * 0.44f, size * 0.08f, size * 0.96f, size * 0.34f), 0f, 180f, true, stroke)
+                // Little veggies on left pan & weight stone on right pan
+                fill.color = 0xFFEF4444.toInt()
+                canvas.drawCircle(-size * 0.74f, size * 0.09f, size * 0.09f, fill)
+                fill.color = 0xFF22C55E.toInt()
+                canvas.drawCircle(-size * 0.62f, size * 0.09f, size * 0.08f, fill)
+                fill.color = 0xFF334155.toInt()
+                canvas.drawRect(size * 0.62f, size * 0.02f, size * 0.78f, size * 0.16f, fill)
+            }
+            PropType.VEGETABLE_BASKET -> {
+                // তাজা সবজির ঝুড়ি (টমেটো, বেগুন, লাউ/শাক)
+                fill.color = 0xFFB45309.toInt()
+                canvas.drawArc(RectF(-size * 0.62f, -size * 0.15f, size * 0.62f, size * 0.48f), 0f, 180f, true, fill)
+                canvas.drawArc(RectF(-size * 0.62f, -size * 0.15f, size * 0.62f, size * 0.48f), 0f, 180f, true, stroke)
+                fill.color = 0xFF22C55E.toInt()
+                canvas.drawCircle(-size * 0.25f, -size * 0.12f, size * 0.20f, fill)
+                fill.color = 0xFFEF4444.toInt()
+                canvas.drawCircle(size * 0.05f, -size * 0.16f, size * 0.18f, fill)
+                fill.color = 0xFF7C3AED.toInt()
+                canvas.drawOval(RectF(size * 0.14f, -size * 0.26f, size * 0.48f, -size * 0.02f), fill)
+                fill.color = 0xFFF97316.toInt()
+                canvas.drawCircle(-size * 0.08f, -size * 0.02f, size * 0.14f, fill)
+            }
+            PropType.FISH -> {
+                // চকচকে রূপালি বেলে/নদীর মাছ
+                fill.color = 0xFF93C5FD.toInt()
+                val body = RectF(-size * 0.50f, -size * 0.22f, size * 0.42f, size * 0.22f)
+                canvas.drawOval(body, fill)
+                canvas.drawOval(body, stroke)
+                fill.color = 0xFF3B82F6.toInt()
+                val tail = Path().apply {
+                    moveTo(-size * 0.46f, 0f)
+                    lineTo(-size * 0.74f, -size * 0.24f)
+                    lineTo(-size * 0.74f, size * 0.24f)
+                    close()
+                }
+                canvas.drawPath(tail, fill)
+                canvas.drawPath(tail, stroke)
+                fill.color = 0xFF0F172A.toInt()
+                canvas.drawCircle(size * 0.22f, -size * 0.05f, size * 0.05f, fill)
+            }
+            PropType.FISH_BASKET -> {
+                // মাছ ভর্তি হাঁড়ি / ঝুড়ি
+                fill.color = 0xFF92400E.toInt()
+                canvas.drawArc(RectF(-size * 0.58f, -size * 0.10f, size * 0.58f, size * 0.46f), 0f, 180f, true, fill)
+                canvas.drawArc(RectF(-size * 0.58f, -size * 0.10f, size * 0.58f, size * 0.46f), 0f, 180f, true, stroke)
+                fill.color = 0xFFBAE6FD.toInt()
+                canvas.drawOval(RectF(-size * 0.38f, -size * 0.24f, size * 0.18f, size * 0.02f), fill)
+                canvas.drawOval(RectF(-size * 0.06f, -size * 0.28f, size * 0.44f, -size * 0.02f), fill)
+                canvas.drawOval(RectF(-size * 0.38f, -size * 0.24f, size * 0.18f, size * 0.02f), stroke)
+                canvas.drawOval(RectF(-size * 0.06f, -size * 0.28f, size * 0.44f, -size * 0.02f), stroke)
+            }
+            PropType.FISHING_NET -> {
+                // মাছ ধরার জাল
+                stroke.color = 0xFF78350F.toInt()
+                stroke.strokeWidth = 4f
+                canvas.drawLine(-size * 0.75f, size * 0.45f, size * 0.18f, -size * 0.42f, stroke)
+                stroke.color = 0xFF0EA5E9.toInt()
+                stroke.strokeWidth = 2.6f
+                canvas.drawOval(RectF(-size * 0.08f, -size * 0.56f, size * 0.78f, size * 0.18f), stroke)
+                for (i in -1..2) {
+                    canvas.drawLine(size * (0.08f + i * 0.16f), -size * 0.48f, size * (0.20f + i * 0.14f), size * 0.12f, stroke)
+                }
+            }
+            PropType.FISHING_ROD -> {
+                // ছিপ ও বড়শি
+                stroke.color = 0xFFA16207.toInt()
+                stroke.strokeWidth = 4.2f
+                canvas.drawLine(-size * 0.70f, size * 0.42f, size * 0.72f, -size * 0.58f, stroke)
+                stroke.color = 0xFFE2E8F0.toInt()
+                stroke.strokeWidth = 1.8f
+                canvas.drawLine(size * 0.72f, -size * 0.58f, size * 0.72f, size * 0.38f, stroke)
+                fill.color = 0xFFEF4444.toInt()
+                canvas.drawCircle(size * 0.72f, size * 0.22f, size * 0.07f, fill)
+            }
+            PropType.MONEY_NOTE -> {
+                // বাংলাদেশি টাকার নোট
+                fill.color = 0xFF16A34A.toInt()
+                canvas.drawRoundRect(RectF(-size * 0.46f, -size * 0.24f, size * 0.46f, size * 0.24f), 6f, 6f, fill)
+                canvas.drawRoundRect(RectF(-size * 0.46f, -size * 0.24f, size * 0.46f, size * 0.24f), 6f, 6f, stroke)
+                fill.color = 0xFFDCFCE7.toInt()
+                canvas.drawCircle(0f, 0f, size * 0.13f, fill)
+            }
+            PropType.TEA_KETTLE -> {
+                // চায়ের দোকানের কেতলি
+                fill.color = 0xFFCBD5E1.toInt()
+                canvas.drawRoundRect(RectF(-size * 0.36f, -size * 0.26f, size * 0.36f, size * 0.32f), 14f, 14f, fill)
+                canvas.drawRoundRect(RectF(-size * 0.36f, -size * 0.26f, size * 0.36f, size * 0.32f), 14f, 14f, stroke)
+                stroke.color = 0xFF475569.toInt()
+                stroke.strokeWidth = 3.5f
+                canvas.drawArc(RectF(-size * 0.24f, -size * 0.52f, size * 0.24f, -size * 0.16f), 180f, 180f, false, stroke)
+                canvas.drawLine(size * 0.32f, -size * 0.06f, size * 0.58f, -size * 0.26f, stroke)
+            }
+            PropType.BLACKBOARD -> {
+                // স্কুলের ব্ল্যাকবোর্ড
+                fill.color = 0xFF14532D.toInt()
+                canvas.drawRect(-size * 1.10f, -size * 0.70f, size * 1.10f, size * 0.52f, fill)
+                stroke.color = 0xFF78350F.toInt()
+                stroke.strokeWidth = 5f
+                canvas.drawRect(-size * 1.10f, -size * 0.70f, size * 1.10f, size * 0.52f, stroke)
+                stroke.color = Color.WHITE
+                stroke.strokeWidth = 2.2f
+                canvas.drawLine(-size * 0.80f, -size * 0.35f, size * 0.35f, -size * 0.35f, stroke)
+                canvas.drawLine(-size * 0.80f, -size * 0.08f, size * 0.65f, -size * 0.08f, stroke)
+                canvas.drawLine(-size * 0.80f, size * 0.18f, size * 0.10f, size * 0.18f, stroke)
+            }
+            PropType.SCHOOL_BENCH -> {
+                // স্কুলের কাঠের বেঞ্চ
+                fill.color = 0xFF92400E.toInt()
+                canvas.drawRect(-size * 0.95f, -size * 0.24f, size * 0.95f, -size * 0.08f, fill)
+                canvas.drawRect(-size * 0.88f, size * 0.10f, size * 0.88f, size * 0.24f, fill)
+                canvas.drawRect(-size * 0.80f, -size * 0.08f, -size * 0.66f, size * 0.55f, fill)
+                canvas.drawRect(size * 0.66f, -size * 0.08f, size * 0.80f, size * 0.55f, fill)
+            }
         }
 
         if (isSelected) {

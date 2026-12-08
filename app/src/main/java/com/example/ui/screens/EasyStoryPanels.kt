@@ -330,6 +330,16 @@ fun EasyStoryBuilderPanel(
                                 Text("কী কাজ / অ্যাকশন করবে?", style = MaterialTheme.typography.labelMedium, color = Color.White)
                                 val directorActions = remember {
                                     listOf(
+                                        MotionPreset.WEIGH_GOODS,
+                                        MotionPreset.PACK_INTO_BAG,
+                                        MotionPreset.PAY_MONEY,
+                                        MotionPreset.CAST_FISHING_NET,
+                                        MotionPreset.POUR_TEA,
+                                        MotionPreset.TEACH_BOARD,
+                                        MotionPreset.GREET_SALAM,
+                                        MotionPreset.GIVE_OBJECT,
+                                        MotionPreset.RECEIVE_OBJECT,
+                                        MotionPreset.RAISE_HAND,
                                         MotionPreset.RIDE_BIKE,
                                         MotionPreset.WALK,
                                         MotionPreset.RUN,

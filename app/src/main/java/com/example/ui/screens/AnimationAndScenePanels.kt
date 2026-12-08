@@ -265,6 +265,13 @@ fun AnimationStudioPanel(
                                             listOf(
                                                 MotionPreset.TALK_ON_PHONE to "মোবাইলে কথা",
                                                 MotionPreset.DRINK to "চা পান",
+                                                MotionPreset.POUR_TEA to "চা বানানো/ঢালা",
+                                                MotionPreset.WEIGH_GOODS to "দাঁড়িপাল্লায় মাপা",
+                                                MotionPreset.PACK_INTO_BAG to "ব্যাগে ভরা",
+                                                MotionPreset.PAY_MONEY to "টাকা দেওয়া",
+                                                MotionPreset.CAST_FISHING_NET to "জাল ফেলে মাছ ধরা",
+                                                MotionPreset.TEACH_BOARD to "বোর্ডে পড়ানো",
+                                                MotionPreset.GREET_SALAM to "সালাম দেওয়া",
                                                 MotionPreset.EAT to "ভাত খাওয়া",
                                                 MotionPreset.DRIVE_CAR to "গাড়ি চালানো",
                                                 MotionPreset.RIDE_RICKSHAW to "রিকশা চালানো",

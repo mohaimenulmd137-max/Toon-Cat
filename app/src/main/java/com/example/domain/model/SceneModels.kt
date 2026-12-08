@@ -83,7 +83,17 @@ enum class PropType(val label: String) {
     CART("ঠেলাগাড়ি"),
     SANDBAG("বালির বস্তা"),
     CRATE("সবজির ক্যারেট"),
-    SCAFFOLD("বাঁশের মাচা / রড")
+    SCAFFOLD("বাঁশের মাচা / রড"),
+    WEIGHING_SCALE("দাঁড়িপাল্লা"),
+    VEGETABLE_BASKET("তাজা সবজি"),
+    FISH("বেলে / তাজা মাছ"),
+    FISH_BASKET("মাছের ঝুড়ি"),
+    FISHING_NET("মাছ ধরার জাল"),
+    FISHING_ROD("মাছ ধরার ছিপ"),
+    MONEY_NOTE("টাকার নোট"),
+    TEA_KETTLE("চায়ের কেতলি"),
+    BLACKBOARD("ব্ল্যাকবোর্ড"),
+    SCHOOL_BENCH("স্কুল বেঞ্চ")
 }
 
 @JsonClass(generateAdapter = true)

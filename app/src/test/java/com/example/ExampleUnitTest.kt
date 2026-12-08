@@ -701,9 +701,110 @@ class ExampleUnitTest {
             undoCmd
         )
     }
+
+    @Test
+    fun `karim bazar 30s script builds parcel handoff road salam weighing bag drop payment and exact 30s pacing`() {
+        val library = ProjectRepository.defaultCharacterLibrary()
+        val script =
+            "করিম মিয়া বাড়ি থেকে বের হবে, বউ ছেলে মেয়ে তাকে হাতের একটা প্যাকেট দেবে, সে প্যাকেট নেবে হাঁটতে হাঁটতে যাবে বাজারগঞ্জ, রাস্তায় কয়েকজনের সাথে কথা হবে সালাম দিবে, বাজারে অনেক বেচাকেনা হচ্ছে এবার দোকানদারের কাছ থেকে সবজি কিনবে দাঁড়িপাল্লা মাপে ব্যাগের ভিতর পড়ে টাকা দিয়ে বাড়ি ফিরে আসবে, পুরো ভিডিও ৩০ সেকেন্ড"
+        val built = com.example.engine.SmartVoiceDirectorEngine.buildStoryProjectFromVoice(script, library)
+        val scenes = built.project.scenes
+
+        assertTrue(scenes.size >= 3)
+        assertEquals(30_000L, scenes.sumOf { it.durationMs })
+
+        val allProps = scenes.flatMap { it.props }.map { it.type }.toSet()
+        val allMotions = scenes.flatMap { it.motionClips }.map { it.preset }.toSet()
+
+        assertTrue(com.example.domain.model.PropType.PARCEL in allProps)
+        assertTrue(com.example.domain.model.PropType.WEIGHING_SCALE in allProps)
+        assertTrue(com.example.domain.model.PropType.BAG in allProps)
+        assertTrue(com.example.domain.model.PropType.MONEY_NOTE in allProps)
+        assertTrue(com.example.domain.model.PropType.VEGETABLE_BASKET in allProps)
+
+        assertTrue(MotionPreset.WEIGH_GOODS in allMotions)
+        assertTrue(MotionPreset.PACK_INTO_BAG in allMotions)
+        assertTrue(MotionPreset.PAY_MONEY in allMotions)
+        assertTrue(MotionPreset.GREET_SALAM in allMotions)
+
+        // Hero returns home at end carrying the filled bag
+        val lastScene = scenes.last()
+        assertEquals(com.example.domain.model.SceneBackground.BD_VILLAGE_HOME, lastScene.background)
+        assertTrue(lastScene.props.any { it.type == com.example.domain.model.PropType.BAG })
+
+        // Zero VOICE/DIALOGUE audio clips
+        scenes.forEach { sc ->
+            assertTrue(
+                sc.audioClips.none {
+                    it.trackType == com.example.domain.model.AudioTrackType.DIALOGUE ||
+                        it.trackType == com.example.domain.model.AudioTrackType.VOICE
+                }
+            )
+        }
+    }
+
+    @Test
+    fun `school saree teacher classroom benches and tea stall pouring voice script builds both settings`() {
+        val library = ProjectRepository.defaultCharacterLibrary()
+        val script =
+            "একটা শাড়ি পরা শিক্ষিকা স্কুলে অনেক ছাত্র-ছাত্রীদের সামনে শিক্ষা দিচ্ছে, ছাত্র-ছাত্রী বেঞ্চিতে বসে আছে, ছাত্র হাত তুলে উত্তর দেবে, তারপর চায়ের দোকানে মানুষজন আড্ডা দিচ্ছে মানুষ চা বানাচ্ছে চা খাচ্ছে চা নিচ্ছে"
+        val built = com.example.engine.SmartVoiceDirectorEngine.buildStoryProjectFromVoice(script, library)
+        val scenes = built.project.scenes
+
+        assertTrue(scenes.size >= 2)
+        val schoolScene = scenes.first()
+        assertEquals(com.example.domain.model.SceneBackground.CLASSROOM, schoolScene.background)
+        assertTrue(schoolScene.props.any { it.type == com.example.domain.model.PropType.BLACKBOARD })
+        assertTrue(schoolScene.props.any { it.type == com.example.domain.model.PropType.SCHOOL_BENCH })
+        assertTrue(schoolScene.motionClips.any { it.preset == MotionPreset.TEACH_BOARD })
+        assertTrue(schoolScene.motionClips.any { it.preset == MotionPreset.SIT })
+        assertTrue(schoolScene.motionClips.any { it.preset == MotionPreset.RAISE_HAND })
+
+        // Verify teacher character wears SAREE
+        val teacherModel = built.createdCharacters.firstOrNull { it.name.contains("শিক্ষিকা") }
+            ?: library.firstOrNull { it.id == schoolScene.characters.first().characterId }
+        assertEquals(com.example.domain.model.TopClothingStyle.SAREE, teacherModel?.clothing?.topStyle)
+
+        val teaScene = scenes.last()
+        assertEquals(com.example.domain.model.SceneBackground.BD_TEA_STALL, teaScene.background)
+        assertTrue(teaScene.props.any { it.type == com.example.domain.model.PropType.TEA_KETTLE })
+        assertTrue(teaScene.props.any { it.type == com.example.domain.model.PropType.TEA_CUP })
+        assertTrue(teaScene.motionClips.any { it.preset == MotionPreset.POUR_TEA })
+        assertTrue(teaScene.motionClips.any { it.preset == MotionPreset.DRINK })
+    }
+
+    @Test
+    fun `bele fish catching river net and manual daily life automations build props and keyframes`() {
+        val library = ProjectRepository.defaultCharacterLibrary()
+        val script =
+            "নদীতে জাল ফেলে বেলে মাছ ধরছে, সেই মাছ ঝুড়িতে তুলে বাড়ি নিয়ে যাচ্ছে, তারপর বাজারে দাঁড়িপাল্লায় মেপে বিক্রয় করছে টাকা দিচ্ছে"
+        val built = com.example.engine.SmartVoiceDirectorEngine.buildStoryProjectFromVoice(script, library)
+        val allProps = built.project.scenes.flatMap { it.props }.map { it.type }.toSet()
+        val allMotions = built.project.scenes.flatMap { it.motionClips }.map { it.preset }.toSet()
+
+        assertTrue(com.example.domain.model.PropType.FISHING_NET in allProps)
+        assertTrue(com.example.domain.model.PropType.FISH in allProps)
+        assertTrue(com.example.domain.model.PropType.FISH_BASKET in allProps)
+        assertTrue(MotionPreset.CAST_FISHING_NET in allMotions)
+        assertTrue(MotionPreset.WEIGH_GOODS in allMotions)
+
+        // Manual AutomationEngine daily-life presets check
+        val seller = SceneCharacterInstance(id = "seller_1", characterId = "char_tea_mamun", name = "দোকানদার", x = 0.65f, y = 0.77f)
+        val buyer = SceneCharacterInstance(id = "buyer_1", characterId = "char_rickshaw_karim", name = "করিম", x = 0.32f, y = 0.77f)
+        val baseScene = StudioScene(id = "s_manual", name = "Market", durationMs = 6000L, characters = listOf(seller, buyer))
+
+        val marketScene = AutomationEngine.applyWeighingAndBuyingAutomation(baseScene, "seller_1", "buyer_1", 0L, isFish = true)
+        assertTrue(marketScene.props.any { it.type == com.example.domain.model.PropType.WEIGHING_SCALE })
+        assertTrue(marketScene.props.any { it.type == com.example.domain.model.PropType.FISH })
+        assertTrue(marketScene.props.any { it.type == com.example.domain.model.PropType.BAG })
+        assertTrue(marketScene.props.any { it.type == com.example.domain.model.PropType.MONEY_NOTE })
+        assertTrue(marketScene.keyframes.any { it.targetType == com.example.domain.model.KeyframeTargetType.PROP_SCALE })
+
+        val handoffScene = AutomationEngine.applyPacketHandoffAutomation(baseScene, "seller_1", "buyer_1", 0L)
+        assertTrue(handoffScene.props.any { it.type == com.example.domain.model.PropType.PARCEL && it.attachedCharacterId == "buyer_1" })
+
+        val classScene = AutomationEngine.applyClassroomTeachAutomation(baseScene, "seller_1", listOf("buyer_1"), 0L)
+        assertTrue(classScene.props.any { it.type == com.example.domain.model.PropType.BLACKBOARD })
+        assertTrue(classScene.props.any { it.type == com.example.domain.model.PropType.SCHOOL_BENCH })
+    }
 }
-
-
-
-
-

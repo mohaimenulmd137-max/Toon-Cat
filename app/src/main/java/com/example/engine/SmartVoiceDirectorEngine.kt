@@ -152,9 +152,10 @@ object SmartVoiceDirectorEngine {
 
     private val sceneLocationTriggers: List<String> = listOf(
         "বাড়ি", "বাড়িতে", "বাসা", "বাসায়", "ঘরে", "বসার ঘর", "শোবার ঘর", "রান্নাঘর", "ডাইনিং",
-        "চায়ের দোকান", "টং", "বাজার", "বাজারে", "স্কুল", "বিদ্যালয়", "ক্লাস", "রেলস্টেশন", "স্টেশন",
-        "নদীর ঘাট", "নদী", "নৌকা", "হাসপাতাল", "অফিস", "পার্ক", "খেলার মাঠ", "জঙ্গল", "বন",
-        "সমুদ্র", "পাহাড়", "ঢাকা", "শহর", "গ্রাম", "গ্রামে", "দৃশ্য ২", "পরের দৃশ্য", "দ্বিতীয় দৃশ্য"
+        "চায়ের দোকান", "টং", "বাজারগঞ্জ", "বাজার", "বাজারে", "ইস্কুল", "স্কুল", "বিদ্যালয়", "ক্লাস",
+        "রেলস্টেশন", "স্টেশন", "নদীর ঘাট", "নদী", "নৌকা", "পুকুর", "হাসপাতাল", "অফিস", "পার্ক",
+        "খেলার মাঠ", "জঙ্গল", "বন", "সমুদ্র", "পাহাড়", "ঢাকা", "শহর", "গ্রাম", "গ্রামে",
+        "রাস্তা", "রাস্তায়", "দৃশ্য ২", "পরের দৃশ্য", "দ্বিতীয় দৃশ্য"
     )
 
     fun interpretVoiceInput(
@@ -207,11 +208,19 @@ object SmartVoiceDirectorEngine {
     }
 
     fun isNarrativeStoryPrompt(lower: String): Boolean {
-        val clauseSeparators = listOf("।", "তারপর", "এরপর", "পরে ", "তখন", "শেষে", "একটা চরিত্র", "আরেকটা চরিত্র", "একজন ", "মুখোমুখি", "উত্তর", "বিদায়", "লোকজন", "গল্প", "দৃশ্য ২", "সিনেমা")
+        val clauseSeparators = listOf(
+            "।", ",", "তারপর", "এরপর", "পরে ", "তখন", "শেষে", "একটা চরিত্র", "আরেকটা চরিত্র",
+            "একজন ", "মুখোমুখি", "উত্তর", "বিদায়", "লোকজন", "গল্প", "দৃশ্য ২", "সিনেমা",
+            "স্ক্রিপ্ট", "সেকেন্ড", "মিনিট", "বাজার", "ইস্কুল", "স্কুল", "দোকান", "মাছ"
+        )
         val sepHits = clauseSeparators.count { it in lower }
-        val actionVerbs = listOf("আসবে", "আসে", "হাঁট", "দাঁড়া", "কথা বল", "উত্তর", "বিদায়", "চলে গে", "যাবে", "চালা", "হাস", "কাঁদ", "খাব", "পান", "দৌড়", "নাচ", "বস")
+        val actionVerbs = listOf(
+            "আসবে", "আসে", "হাঁট", "দাঁড়া", "কথা বল", "উত্তর", "বিদায়", "চলে গে", "যাবে",
+            "চালা", "হাস", "কাঁদ", "খাব", "পান", "দৌড়", "নাচ", "বস", "কিনবে", "মাপে",
+            "দেবে", "নেবে", "ধরছে", "বিক্র", "শিক্ষা দি", "বানাচ্ছে"
+        )
         val verbHits = actionVerbs.count { it in lower }
-        return sepHits >= 2 || verbHits >= 2 || lower.length > 68
+        return sepHits >= 2 || verbHits >= 2 || lower.length > 56
     }
 
     private fun parseSystemCommand(
@@ -376,24 +385,30 @@ object SmartVoiceDirectorEngine {
      */
     fun parseCharacterSpec(rawClause: String, lower: String = rawClause.lowercase()): CharacterLookSpec {
         val explicitName = knownNames.firstOrNull { it.lowercase() in lower }
-        val isFemale = listOf("মা", "নাদিয়া", "মায়া", "সারা", "রিনা", "তুলি", "দাদি", "মেয়ে", "মহিলা", "ছাত্রী", "বোন", "আপা", "শাড়ি", "সালোয়ার").any { it in lower }
+        val isFemale = listOf(
+            "মা", "নাদিয়া", "মায়া", "সারা", "রিনা", "তুলি", "দাদি", "মেয়ে", "মহিলা",
+            "ছাত্রী", "বোন", "আপা", "শাড়ি", "শাড়ী", "সালোয়ার", "বউ", "স্ত্রী", "শিক্ষিকা", "ম্যাডাম", "ভাবি"
+        ).any { it in lower }
+        val isTeacher = listOf("শিক্ষক", "শিক্ষিকা", "স্যার", "ম্যাডাম", "মাস্টার", "শিক্ষা দি").any { it in lower }
+        val isShopkeeper = listOf("দোকানদার", "বিক্রেতা", "চা-ওয়ালা", "চা ওয়ালা").any { it in lower }
+        val isFisherman = listOf("জেলে", "মাঝি").any { it in lower }
         val isChild = listOf("শিশু", "বাচ্চা", "ছোট ছেলে", "ছোট মেয়ে", "খোকা", "খুকু", "পিপ").any { it in lower }
         val isElder = listOf("বৃদ্ধ", "দাদু", "দাদা", "দাদি", "নানা", "নানি", "বয়স্ক", "সাদা চুল").any { it in lower }
         val isPolice = listOf("পুলিশ", "অফিসার", "দারোগা", "কবির").any { it in lower }
         val isDoctor = listOf("ডাক্তার", "চিকিৎসক", "নার্স", "তারিক").any { it in lower }
-        val isFarmer = listOf("কৃষক", "চাষি", "মাথাল", "রহিম").any { it in lower }
-        val isStudent = listOf("ছাত্র", "ছাত্রী", "স্কুল", "ইউনিফর্ম", "রফিক", "তুলি").any { it in lower }
+        val isFarmer = listOf("কৃষক", "চাষি", "মাথাল", "রহিম").any { it in lower } || isFisherman
+        val isStudent = !isTeacher && listOf("ছাত্র", "ছাত্রী", "ইউনিফর্ম", "রফিক", "তুলি").any { it in lower }
         val isHero = listOf("সুপারহিরো", "হিরো", "ক্যাপ্টেন", "কেপ", "মাস্ক", "নোভা").any { it in lower }
 
         val topStyle = when {
             "পাঞ্জাবি" in lower || "পাঞ্জাবী" in lower -> TopClothingStyle.PUNJABI
-            "শাড়ি" in lower || "শাড়ী" in lower -> TopClothingStyle.SAREE
+            "শাড়ি" in lower || "শাড়ী" in lower || (isTeacher && isFemale) -> TopClothingStyle.SAREE
             "সালোয়ার" in lower || "কামিজ" in lower -> TopClothingStyle.SALWAR_KAMEEZ
-            "ফতুয়া" in lower -> TopClothingStyle.FOTUA
+            "ফতুয়া" in lower || isShopkeeper || isFisherman -> TopClothingStyle.FOTUA
             "হুডি" in lower -> TopClothingStyle.HOODIE
             "জ্যাকেট" in lower || "কোট" in lower -> TopClothingStyle.JACKET
             "ইউনিফর্ম" in lower || isPolice || isStudent -> TopClothingStyle.UNIFORM
-            "শার্ট" in lower && "টি-শার্ট" !in lower -> TopClothingStyle.SHIRT
+            ("শার্ট" in lower && "টি-শার্ট" !in lower) || isTeacher -> TopClothingStyle.SHIRT
             "টি-শার্ট" in lower || "গেঞ্জি" in lower -> TopClothingStyle.TSHIRT
             "ড্রেস" in lower || "ফ্রক" in lower -> TopClothingStyle.DRESS
             else -> null
@@ -470,6 +485,10 @@ object SmartVoiceDirectorEngine {
         }
         val roleLabel = when {
             explicitName != null -> explicitName
+            isTeacher && isFemale -> "শিক্ষিকা"
+            isTeacher -> "শিক্ষক"
+            isShopkeeper -> "দোকানদার"
+            isFisherman -> "জেলে"
             isElder && isFemale -> "দাদিমা"
             isElder -> "বৃদ্ধ দাদু"
             isChild -> "ছোট্ট শিশু"
@@ -600,6 +619,7 @@ object SmartVoiceDirectorEngine {
         val raw = spokenStory.trim().ifBlank {
             "একটা চরিত্র আসবে আস্তে আস্তে হাঁটবে পরে আরেকটা চরিত্র আসবে তার মুখোমুখি দাঁড়াবে কথা বলবে উত্তর দিবে একে অপরকে বিদায় দিবে চলে গেল"
         }
+        val targetDurationMs = detectTargetDurationMs(raw.lowercase())
         val rawClauses = splitIntoStoryClauses(raw)
         val sceneChunks = groupClausesIntoScenes(rawClauses, raw.lowercase())
 
@@ -609,6 +629,7 @@ object SmartVoiceDirectorEngine {
         val breakdownSteps = mutableListOf<String>()
 
         var primaryHeroModel: CartoonCharacter? = null
+        var heroCarriedPropType: PropType? = null
         var previousBackground: SceneBackground? = null
 
         sceneChunks.forEachIndexed { sceneIdx, chunk ->
@@ -625,30 +646,46 @@ object SmartVoiceDirectorEngine {
                 weather = weather,
                 library = availableCharacters,
                 usedLibraryIds = usedLibraryIds,
-                createdCharacters = createdCharacters
+                createdCharacters = createdCharacters,
+                initialHeroCarriedProp = heroCarriedPropType
             )
 
-            // Carry primary hero into subsequent scenes if referenced ("প্রথম চরিত্র", "সে", or default continuation)
+            // Carry primary hero into subsequent scenes unless switching cleanly to an independent setting
+            val switchesToSeparateSetting = sceneIdx > 0 &&
+                (bg == SceneBackground.CLASSROOM || bg == SceneBackground.BD_TEA_STALL) &&
+                ("শিক্ষিকা" in chunkLower || "শিক্ষক" in chunkLower || "চায়ের দোকান" in chunkLower) &&
+                primaryHeroModel != null &&
+                primaryHeroModel.name !in chunkText
             val carriedHero = primaryHeroModel
-            if (sceneIdx > 0 && carriedHero != null) {
+            if (sceneIdx > 0 && carriedHero != null && !switchesToSeparateSetting) {
                 sceneBuilder.addExistingHero(carriedHero, startX = 0.24f, facingRight = true, startMs = 0L)
+                heroCarriedPropType?.let { sceneBuilder.attachHeroCarriedProp(0, it, 0L) }
             }
 
             chunk.forEach { clause ->
                 sceneBuilder.applyClause(clause)
             }
 
-            // If a new hero was created in scene 0, save for subsequent scenes
             if (sceneIdx == 0) {
                 primaryHeroModel = sceneBuilder.firstHeroModel()
             }
+            sceneBuilder.latestHeroCarriedProp()?.let { heroCarriedPropType = it }
 
             val finishedScene = sceneBuilder.finalizeScene(
                 title = buildSceneTitle(sceneIdx, bg, previousBackground)
             )
             previousBackground = bg
             builtScenes += finishedScene
-            breakdownSteps += "দৃশ্য ${sceneIdx + 1} (${bg.label}): ${finishedScene.characters.size} জন চরিত্র, ${finishedScene.motionClips.size}টি অ্যাকশন, ${"%.1f".format(finishedScene.durationMs / 1000f)} সে."
+        }
+
+        val finalScenes = if (targetDurationMs != null && builtScenes.isNotEmpty()) {
+            scaleProjectToTargetDuration(builtScenes, targetDurationMs)
+        } else {
+            builtScenes
+        }
+
+        finalScenes.forEachIndexed { sceneIdx, sc ->
+            breakdownSteps += "দৃশ্য ${sceneIdx + 1} (${sc.background.label}): ${sc.characters.size} জন চরিত্র, ${sc.motionClips.size}টি অ্যাকশন, ${sc.props.size}টি প্রপ, ${"%.1f".format(sc.durationMs / 1000f)} সে."
         }
 
         val projName = "ভয়েস AI গল্প: ${raw.take(22).trim()}"
@@ -659,11 +696,11 @@ object SmartVoiceDirectorEngine {
             fps = fps,
             aspectRatio = ExportAspectRatio.LANDSCAPE_16_9,
             activeSceneIndex = 0,
-            scenes = builtScenes
+            scenes = finalScenes
         )
 
-        val totalSec = builtScenes.sumOf { it.durationMs } / 1000f
-        val summary = "${builtScenes.size}টি দৃশ্য (${"%.1f".format(totalSec)} সে.), ${builtScenes.sumOf { it.characters.size }}টি চরিত্র ও ${builtScenes.sumOf { it.motionClips.size }}টি অ্যাকশন তৈরি হয়েছে।"
+        val totalSec = finalScenes.sumOf { it.durationMs } / 1000f
+        val summary = "${finalScenes.size}টি দৃশ্য (${"%.1f".format(totalSec)} সে.), ${finalScenes.sumOf { it.characters.size }}টি চরিত্র ও ${finalScenes.sumOf { it.motionClips.size }}টি অ্যাকশন তৈরি হয়েছে।"
         return VoiceStoryBuildResult(
             project = project,
             createdCharacters = createdCharacters,
@@ -672,12 +709,142 @@ object SmartVoiceDirectorEngine {
         )
     }
 
+    fun detectTargetDurationMs(lower: String): Long? {
+        val normalized = lower.map { ch ->
+            when (ch) {
+                '০' -> '0'
+                '১' -> '1'
+                '২' -> '2'
+                '৩' -> '3'
+                '৪' -> '4'
+                '৫' -> '5'
+                '৬' -> '6'
+                '৭' -> '7'
+                '৮' -> '8'
+                '৯' -> '9'
+                else -> ch
+            }
+        }.joinToString("")
+
+        val secMatch = Regex("""(\d+(?:\s*(?:[-–]|বা|থেকে)\s*\d+)*)\s*(?:সেকেন্ড|সে\.|sec|seconds?)""")
+            .find(normalized)
+        if (secMatch != null) {
+            val nums = Regex("""\d+""").findAll(secMatch.groupValues[1]).mapNotNull { it.value.toLongOrNull() }.toList()
+            val sec = nums.lastOrNull()
+            if (sec != null && sec in 4L..360L) {
+                return sec * 1000L
+            }
+        }
+        val minMatch = Regex("""(\d+(?:\s*(?:[-–]|বা|থেকে)\s*\d+)*)\s*(?:মিনিট|min|minutes?)""")
+            .find(normalized)
+        if (minMatch != null) {
+            val nums = Regex("""\d+""").findAll(minMatch.groupValues[1]).mapNotNull { it.value.toLongOrNull() }.toList()
+            val min = nums.lastOrNull()
+            if (min != null && min in 1L..10L) {
+                return min * 60_000L
+            }
+        }
+        return null
+    }
+
+    private fun scaleProjectToTargetDuration(scenes: List<StudioScene>, targetTotalMs: Long): List<StudioScene> {
+        val rawTotal = scenes.sumOf { it.durationMs }.coerceAtLeast(1L)
+        if (kotlin.math.abs(targetTotalMs - rawTotal) <= 400L) return scenes
+
+        val factor = targetTotalMs.toDouble() / rawTotal.toDouble()
+        var accumulatedMs = 0L
+
+        return scenes.mapIndexed { idx, scene ->
+            val targetDur = if (idx == scenes.lastIndex) {
+                (targetTotalMs - accumulatedMs).coerceAtLeast(1500L)
+            } else {
+                (scene.durationMs * factor).toLong().coerceAtLeast(1500L)
+            }
+            accumulatedMs += targetDur
+            val sceneScale = targetDur.toDouble() / scene.durationMs.coerceAtLeast(1L).toDouble()
+            fun st(t: Long): Long = (t * sceneScale).toLong().coerceIn(0L, targetDur)
+
+            val lastKfTimeByKey = mutableMapOf<Pair<String, KeyframeTargetType>, Pair<Long, Long>>()
+            val scaledKeyframes = scene.keyframes.sortedBy { it.timeMs }.map { kf ->
+                val key = kf.targetId to kf.targetType
+                val prev = lastKfTimeByKey[key]
+                val scaledTime = if (prev != null && prev.first + 1L == kf.timeMs) {
+                    (prev.second + 1L).coerceAtMost(targetDur)
+                } else {
+                    st(kf.timeMs)
+                }
+                lastKfTimeByKey[key] = kf.timeMs to scaledTime
+                kf.copy(timeMs = scaledTime)
+            }
+
+            val scaledMotions = scene.motionClips.map { clip ->
+                val s = st(clip.startTimeMs)
+                val e = st(clip.endTimeMs).coerceAtLeast((s + 220L).coerceAtMost(targetDur))
+                clip.copy(startTimeMs = s, endTimeMs = e)
+            }
+            val scaledFaces = scene.faceClips.map { fc ->
+                val s = st(fc.startTimeMs)
+                val e = st(fc.endTimeMs).coerceAtLeast((s + 220L).coerceAtMost(targetDur))
+                fc.copy(startTimeMs = s, endTimeMs = e)
+            }
+            val scaledChars = scene.characters.map { ch ->
+                val s = st(ch.startTimeMs)
+                val rawEnd = ch.endTimeMs
+                val newEnd = when {
+                    rawEnd == null -> targetDur
+                    rawEnd >= scene.durationMs - 80L -> targetDur
+                    else -> st(rawEnd).coerceAtLeast((s + 300L).coerceAtMost(targetDur))
+                }
+                ch.copy(startTimeMs = s, endTimeMs = newEnd)
+            }
+            val scaledProps = scene.props.map { prop ->
+                val s = st(prop.startTimeMs)
+                val rawEnd = prop.endTimeMs
+                val newEnd = when {
+                    rawEnd == null -> targetDur
+                    rawEnd >= scene.durationMs - 80L -> targetDur
+                    else -> st(rawEnd).coerceAtLeast((s + 250L).coerceAtMost(targetDur))
+                }
+                prop.copy(startTimeMs = s, endTimeMs = newEnd)
+            }
+            val scaledCuts = scene.cameraCuts.map { cut ->
+                val s = st(cut.startTimeMs)
+                val e = st(cut.endTimeMs).coerceAtLeast((s + 220L).coerceAtMost(targetDur))
+                cut.copy(startTimeMs = s, endTimeMs = e)
+            }
+            val scaledAudio = scene.audioClips.map { audio ->
+                val s = st(audio.startTimeMs)
+                val maxClipDur = (targetDur - s).coerceAtLeast(350L)
+                val scaledTrim = (audio.trimEndMs * sceneScale).toLong().coerceIn(300L, minOf(audio.originalDurationMs.coerceAtLeast(300L), maxClipDur))
+                audio.copy(startTimeMs = s, trimEndMs = scaledTrim)
+            }
+
+            scene.copy(
+                durationMs = targetDur,
+                characters = scaledChars,
+                props = scaledProps,
+                motionClips = scaledMotions,
+                faceClips = scaledFaces,
+                audioClips = scaledAudio,
+                cameraCuts = scaledCuts,
+                keyframes = scaledKeyframes
+            )
+        }
+    }
+
     private fun buildSceneTitle(idx: Int, bg: SceneBackground, prev: SceneBackground?): String {
         return "দৃশ্য ${idx + 1}: ${bg.label}"
     }
 
+    private fun isPureDurationMetaClause(lower: String): Boolean {
+        return detectTargetDurationMs(lower) != null &&
+            detectMotionPreset(lower) == null &&
+            detectBackground(lower) == null &&
+            !hasCharacterIndicator(lower) &&
+            "কথা" !in lower
+    }
+
     private fun splitIntoStoryClauses(raw: String): List<String> {
-        // First normalize punctuation to delimiter |
         var normalized = raw
             .replace("।", "|")
             .replace("\n", "|")
@@ -686,39 +853,42 @@ object SmartVoiceDirectorEngine {
             .replace("?", "|")
             .replace(",", "|")
 
-        // Also split before sequence/scene markers cleanly
         val splitMarkers = listOf(
-            "তারপর", "এরপর", "এর পর", "পরে ", "তখন", "হঠাৎ", "শেষে", "অবশেষে"
+            "তারপর", "এরপর", "এর পর", "পরে ", "তখন", "হঠাৎ", "শেষে", "অবশেষে", "এবার ",
+            "বাড়ি ফিরে", "বাড়িতে ফিরে", "বাসায় ফিরে", "ঘরে ফিরে", "বাড়ি নিয়ে", "বাড়ি আনছে"
         )
         splitMarkers.forEach { marker ->
             normalized = normalized.replace(marker, "|$marker")
         }
 
-        // Also break within very long clauses on clear independent action verbs
         val rawParts = normalized.split("|")
             .map { it.trim() }
-            .filter { it.isNotBlank() }
+            .filter { it.isNotBlank() && !isPureDurationMetaClause(it.lowercase()) }
 
         val refined = mutableListOf<String>()
         rawParts.forEach { part ->
             if (part.length > 26) {
                 var sub = part
-                // Split after "আসবে " only if not immediately followed by speed/walk manner for the same entry
                 val entryMannerFollows = listOf("আস্তে", "ধীরে", "দ্রুত", "জোরে", "হাঁট", "দৌড়").any { m ->
                     sub.contains("আসবে $m")
                 }
                 if (!entryMannerFollows) {
                     sub = sub.replace("আসবে ", "আসবে |")
                 }
-                // Split after "যাবে " only if not immediately followed by destination location
                 val locationFollows = sceneLocationTriggers.any { loc -> sub.contains("যাবে $loc") }
                 if (!locationFollows) {
                     sub = sub.replace("যাবে ", "যাবে |")
                 }
-                listOf("হাঁটবে ", "দাঁড়াবে ", "বলবে ", "দিবে ", "গেল ", "থাকবে ", "হাসবে ", "কাঁদবে ").forEach { verb ->
+                listOf(
+                    "হাঁটবে ", "দাঁড়াবে ", "বলবে ", "দিবে ", "গেল ", "থাকবে ", "হাসবে ", "কাঁদবে ",
+                    "বসে আছে ", "ধরছে ", "আনছে ", "কিনবে ", "বানাচ্ছে ", "খাচ্ছে ", "নিচ্ছে "
+                ).forEach { verb ->
                     sub = sub.replace(verb, "$verb|")
                 }
-                sub.split("|").map { it.trim() }.filter { it.isNotBlank() }.forEach { refined += it }
+                sub.split("|")
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() && !isPureDurationMetaClause(it.lowercase()) }
+                    .forEach { refined += it }
             } else {
                 refined += part
             }
@@ -735,8 +905,11 @@ object SmartVoiceDirectorEngine {
             val lower = clause.lowercase()
             val explicitBreak = "দৃশ্য ২" in lower || "পরের দৃশ্য" in lower || "দ্বিতীয় দৃশ্য" in lower || "অন্য দৃশ্য" in lower
             val clauseBg = detectBackground(lower)
-            val isTransitionVerb = "যাবে" in lower || "গেল" in lower || "পৌঁছা" in lower || "ঢুক" in lower || "এলো" in lower || "রওনা" in lower
-            val isSeqMarker = "তারপর" in lower || "এরপর" in lower || "পরে" in lower
+            val isTransitionVerb = listOf(
+                "যাবে", "গেল", "পৌঁছা", "ঢুক", "এলো", "রওনা", "ফিরে", "ফিরবে",
+                "আনছে", "নিয়ে যা", "কিনবে", "বিক্র", "বানাচ্ছে", "আড্ডা", "শিক্ষা দি", "বেচাকেনা"
+            ).any { it in lower }
+            val isSeqMarker = "তারপর" in lower || "এরপর" in lower || "পরে" in lower || "এবার" in lower
             val bgChanged = clauseBg != null && (
                 if (currentBg != null) {
                     clauseBg != currentBg && (isTransitionVerb || isSeqMarker || current.size >= 2)
@@ -765,7 +938,8 @@ object SmartVoiceDirectorEngine {
         private var weather: WeatherType,
         private val library: List<CartoonCharacter>,
         private val usedLibraryIds: MutableSet<String>,
-        private val createdCharacters: MutableList<CartoonCharacter>
+        private val createdCharacters: MutableList<CartoonCharacter>,
+        initialHeroCarriedProp: PropType? = null
     ) {
         private data class ActorTrack(
             val instance: SceneCharacterInstance,
@@ -786,8 +960,16 @@ object SmartVoiceDirectorEngine {
         private var cursorMs: Long = 0L
         private var lastActiveActorIdx: Int = 0
         private var lastSpeakerIdx: Int = 0
+        private var carriedPropByHero: PropType? = initialHeroCarriedProp
+        private var carriedPropStartMs: Long = 0L
 
         fun firstHeroModel(): CartoonCharacter? = actors.firstOrNull()?.model
+        fun latestHeroCarriedProp(): PropType? = carriedPropByHero
+
+        fun attachHeroCarriedProp(actorIdx: Int, propType: PropType, startMs: Long) {
+            carriedPropByHero = propType
+            carriedPropStartMs = startMs
+        }
 
         fun addExistingHero(model: CartoonCharacter, startX: Float, facingRight: Boolean, startMs: Long): Int {
             val inst = SceneCharacterInstance(
@@ -847,6 +1029,345 @@ object SmartVoiceDirectorEngine {
             detectLighting(lower)?.let { lighting = it }
             detectWeather(lower)?.let { weather = it }
             detectBackground(lower)?.let { if (actors.isEmpty()) background = it }
+
+            // 1. Packet / Parcel Handoff from family ("বউ ছেলে মেয়ে তাকে হাতের একটা প্যাকেট দেবে")
+            if (("প্যাকেট" in lower || "পার্সেল" in lower) && ("দেবে" in lower || "দিবে" in lower || "দিল" in lower || "হাতে" in lower)) {
+                ensureAtLeastActors(1, clause, lower)
+                val giverIdx = spawnCharacter(clause, "বউ শাড়ি পরা $lower", startX = 0.54f, facingRight = false, startMs = 0L, fallbackIdx = 1)
+                if ("ছেলে" in lower || "মেয়ে" in lower) {
+                    val childIdx = spawnCharacter("", "ছোট শিশু", startX = 0.72f, facingRight = false, startMs = 0L, fallbackIdx = 2)
+                    addMotionWithContinuity(childIdx, MotionPreset.WAVE, cursorMs, 2000L, direction = -1, speed = 1.0f, expression = FacialExpression.SMILE)
+                }
+                val hero = actors[0]
+                val giver = actors[giverIdx]
+                val handDur = 2100L
+                val midMs = cursorMs + 1050L
+                val endMs = cursorMs + handDur
+                addMotionWithContinuity(giverIdx, MotionPreset.GIVE_OBJECT, cursorMs, handDur, direction = -1, speed = 1.0f, expression = FacialExpression.SMILE)
+                addMotionWithContinuity(0, MotionPreset.RECEIVE_OBJECT, cursorMs + 250L, handDur - 250L, direction = 1, speed = 1.0f, expression = FacialExpression.SMILE)
+
+                val flyId = UUID.randomUUID().toString()
+                props += SceneProp(
+                    id = flyId,
+                    type = PropType.PARCEL,
+                    label = "প্যাকেট",
+                    x = giver.currentX,
+                    y = 0.63f,
+                    scale = 0.90f,
+                    zOrder = 6,
+                    startTimeMs = cursorMs,
+                    endTimeMs = endMs
+                )
+                keyframes += listOf(
+                    Keyframe(UUID.randomUUID().toString(), flyId, KeyframeTargetType.PROP_POS_X, null, cursorMs, giver.currentX - 0.05f),
+                    Keyframe(UUID.randomUUID().toString(), flyId, KeyframeTargetType.PROP_POS_X, null, midMs, (giver.currentX + hero.currentX) * 0.5f),
+                    Keyframe(UUID.randomUUID().toString(), flyId, KeyframeTargetType.PROP_POS_X, null, endMs, hero.currentX + 0.05f),
+                    Keyframe(UUID.randomUUID().toString(), flyId, KeyframeTargetType.PROP_POS_Y, null, cursorMs, 0.63f),
+                    Keyframe(UUID.randomUUID().toString(), flyId, KeyframeTargetType.PROP_POS_Y, null, midMs, 0.57f),
+                    Keyframe(UUID.randomUUID().toString(), flyId, KeyframeTargetType.PROP_POS_Y, null, endMs, 0.64f)
+                )
+                attachHeroCarriedProp(0, PropType.PARCEL, endMs)
+                focusCamera(null, cursorMs, endMs, zoom = 1.24f, wide = true)
+                cursorMs = endMs
+                return
+            }
+
+            // 2. Classroom Teaching & Bench Students ("শিক্ষিকা স্কুলে ... শিক্ষা দিচ্ছে / ছাত্র-ছাত্রী বেঞ্চিতে বসে আছে")
+            if ("শিক্ষা দি" in lower || "পড়াচ্ছে" in lower || "ব্ল্যাকবোর্ড" in lower || ("বেঞ্চ" in lower && ("ছাত্র" in lower || "ছাত্রী" in lower || "বস" in lower)) || ("ছাত্র" in lower && "বসে" in lower)) {
+                background = SceneBackground.CLASSROOM
+                if (actors.isEmpty()) {
+                    spawnCharacter(clause, lower, startX = 0.24f, facingRight = true, startMs = 0L, fallbackIdx = 0)
+                }
+                val teacher = actors[0]
+                if (actors.size < 2) {
+                    spawnCharacter("ছাত্র রফিক", "ছাত্র রফিক", startX = 0.56f, facingRight = false, startMs = 0L, fallbackIdx = 1)
+                }
+                if (actors.size < 3) {
+                    spawnCharacter("ছাত্রী তুলি", "ছাত্রী তুলি", startX = 0.72f, facingRight = false, startMs = 0L, fallbackIdx = 2)
+                }
+                if ("অনেক" in lower && actors.size < 4) {
+                    spawnCharacter("শিশু ছাত্র", "শিশু ছাত্র", startX = 0.85f, facingRight = false, startMs = 0L, fallbackIdx = 3)
+                }
+                if (props.none { it.type == PropType.BLACKBOARD }) {
+                    props += SceneProp(
+                        id = UUID.randomUUID().toString(),
+                        type = PropType.BLACKBOARD,
+                        label = "ব্ল্যাকবোর্ড",
+                        x = 0.20f,
+                        y = 0.48f,
+                        scale = 1.35f,
+                        zOrder = 1,
+                        startTimeMs = 0L,
+                        endTimeMs = 60_000L
+                    )
+                }
+                val studentIndices = (1 until actors.size).toList()
+                if (props.none { it.type == PropType.SCHOOL_BENCH }) {
+                    studentIndices.forEachIndexed { idx, sIdx ->
+                        props += SceneProp(
+                            id = UUID.randomUUID().toString(),
+                            type = PropType.SCHOOL_BENCH,
+                            label = "বেঞ্চ ${idx + 1}",
+                            x = actors[sIdx].currentX,
+                            y = 0.79f,
+                            scale = 1.0f,
+                            zOrder = 1,
+                            startTimeMs = 0L,
+                            endTimeMs = 60_000L
+                        )
+                    }
+                }
+                val teachDur = 2600L
+                addMotionWithContinuity(0, MotionPreset.TEACH_BOARD, cursorMs, teachDur, direction = 1, speed = 1.0f, expression = FacialExpression.SMILE)
+                studentIndices.forEach { sIdx ->
+                    addMotionWithContinuity(sIdx, MotionPreset.SIT, cursorMs, teachDur, direction = -1, speed = 1.0f, expression = FacialExpression.SMILE)
+                }
+                focusCamera(teacher.instance.id, cursorMs, cursorMs + teachDur, zoom = 1.28f)
+                cursorMs += teachDur
+
+                if ("উত্তর" in lower || "হাত তুল" in lower || "পড়া" in lower) {
+                    val ansDur = 2200L
+                    val firstStudent = studentIndices.firstOrNull() ?: 1
+                    addMotionWithContinuity(firstStudent, MotionPreset.RAISE_HAND, cursorMs, 1000L, direction = -1, speed = 1.0f, expression = FacialExpression.SMILE)
+                    addMotionWithContinuity(firstStudent, MotionPreset.TALK_SILENT, cursorMs + 700L, ansDur - 700L, direction = -1, speed = 1.0f, expression = FacialExpression.SMILE)
+                    focusCamera(actors[firstStudent].instance.id, cursorMs, cursorMs + ansDur, zoom = 1.48f)
+                    cursorMs += ansDur
+                }
+                lastActiveActorIdx = 0
+                return
+            }
+
+            // 3. Fishing with Net/Rod & Catching Fish ("মাছ ধরছে", "জাল ফেলে", "বেলে মাছ")
+            if ("জাল ফেল" in lower || "মাছ ধর" in lower || "ছিপ ফেল" in lower || ("বেলে মাছ" in lower && "বিক্র" !in lower && "কিন" !in lower && "বাড়ি" !in lower)) {
+                background = SceneBackground.BD_RIVER_BOAT
+                ensureAtLeastActors(1, clause, lower)
+                val fisher = actors[0]
+                val castDur = 2600L
+                val endMs = cursorMs + castDur
+                val useRod = "ছিপ" in lower || "বড়শি" in lower
+                addMotionWithContinuity(0, MotionPreset.CAST_FISHING_NET, cursorMs, castDur, direction = 1, speed = 1.0f, expression = FacialExpression.SMILE)
+                props += SceneProp(
+                    id = UUID.randomUUID().toString(),
+                    type = if (useRod) PropType.FISHING_ROD else PropType.FISHING_NET,
+                    label = if (useRod) "মাছ ধরার ছিপ" else "মাছ ধরার জাল",
+                    x = fisher.currentX,
+                    y = 0.77f,
+                    scale = 1.05f,
+                    zOrder = 5,
+                    attachedCharacterId = fisher.instance.id,
+                    attachJoint = com.example.domain.model.RigJoint.HAND_R,
+                    startTimeMs = cursorMs,
+                    endTimeMs = endMs
+                )
+                val basketX = (fisher.currentX - 0.12f).coerceIn(0.10f, 0.85f)
+                props += SceneProp(
+                    id = UUID.randomUUID().toString(),
+                    type = PropType.FISH_BASKET,
+                    label = "মাছের ঝুড়ি",
+                    x = basketX,
+                    y = 0.77f,
+                    scale = 0.95f,
+                    zOrder = 3,
+                    startTimeMs = cursorMs,
+                    endTimeMs = endMs + 4000L
+                )
+                val fishId = UUID.randomUUID().toString()
+                props += SceneProp(
+                    id = fishId,
+                    type = PropType.FISH,
+                    label = "বেলে মাছ",
+                    x = fisher.currentX + 0.16f,
+                    y = 0.75f,
+                    scale = 0.85f,
+                    zOrder = 6,
+                    startTimeMs = cursorMs + 900L,
+                    endTimeMs = endMs
+                )
+                keyframes += listOf(
+                    Keyframe(UUID.randomUUID().toString(), fishId, KeyframeTargetType.PROP_POS_X, null, cursorMs + 900L, fisher.currentX + 0.16f),
+                    Keyframe(UUID.randomUUID().toString(), fishId, KeyframeTargetType.PROP_POS_X, null, endMs, basketX),
+                    Keyframe(UUID.randomUUID().toString(), fishId, KeyframeTargetType.PROP_POS_Y, null, cursorMs + 900L, 0.75f),
+                    Keyframe(UUID.randomUUID().toString(), fishId, KeyframeTargetType.PROP_POS_Y, null, (cursorMs + 900L + endMs) / 2, 0.52f),
+                    Keyframe(UUID.randomUUID().toString(), fishId, KeyframeTargetType.PROP_POS_Y, null, endMs, 0.74f)
+                )
+                attachHeroCarriedProp(0, PropType.FISH_BASKET, endMs)
+                focusCamera(fisher.instance.id, cursorMs, endMs, zoom = 1.32f)
+                cursorMs = endMs
+                return
+            }
+
+            // 4. Market Buying, Weighing Scale, Bag Drop & Payment
+            if ("বেচাকেনা" in lower || "দাঁড়িপাল্লা" in lower || "মাপে" in lower || "ব্যাগের ভিতর" in lower ||
+                "টাকা দি" in lower || "টাকা নে" in lower ||
+                (("সবজি" in lower || "মাছ" in lower) && ("কিন" in lower || "দোকানদার" in lower || "বিক্রি" in lower || "বিক্রয়" in lower))
+            ) {
+                background = SceneBackground.MARKET
+                ensureAtLeastActors(1, clause, lower)
+                val buyerIdx = 0
+                val sellerIdx = if (actors.size >= 2) 1 else spawnCharacter("দোকানদার", "দোকানদার ফতুয়া", startX = 0.65f, facingRight = false, startMs = 0L, fallbackIdx = 1)
+                if ("অনেক" in lower && actors.size < 3) {
+                    val crowdIdx = spawnCharacter("", "মানুষ বাজার", startX = 0.85f, facingRight = false, startMs = 0L, fallbackIdx = 2)
+                    addMotionWithContinuity(crowdIdx, MotionPreset.STAND, cursorMs, 4200L, direction = -1, speed = 1.0f, expression = FacialExpression.SMILE)
+                }
+                val buyer = actors[buyerIdx]
+                val seller = actors[sellerIdx]
+                buyer.currentX = 0.34f
+                buyer.facingRight = true
+                seller.currentX = 0.64f
+                seller.facingRight = false
+                setCharPosXKeyframe(buyer.instance.id, cursorMs, buyer.currentX)
+                setCharPosXKeyframe(seller.instance.id, cursorMs, seller.currentX)
+
+                val isFish = "মাছ" in lower
+                val weighDur = 2100L
+                val packDur = 1700L
+                val payDur = 1400L
+                val weighEnd = cursorMs + weighDur
+                val packEnd = weighEnd + packDur
+                val payEnd = packEnd + payDur
+
+                addMotionWithContinuity(sellerIdx, MotionPreset.WEIGH_GOODS, cursorMs, weighDur, direction = -1, speed = 1.0f, expression = FacialExpression.SMILE)
+                addMotionWithContinuity(buyerIdx, MotionPreset.STAND, cursorMs, weighDur, direction = 1, speed = 1.0f, expression = FacialExpression.SMILE)
+                addMotionWithContinuity(sellerIdx, MotionPreset.GIVE_OBJECT, weighEnd, packDur, direction = -1, speed = 1.0f, expression = FacialExpression.SMILE)
+                addMotionWithContinuity(buyerIdx, MotionPreset.PACK_INTO_BAG, weighEnd, packDur, direction = 1, speed = 1.0f, expression = FacialExpression.SMILE)
+                addMotionWithContinuity(buyerIdx, MotionPreset.PAY_MONEY, packEnd, payDur, direction = 1, speed = 1.0f, expression = FacialExpression.SMILE)
+                addMotionWithContinuity(sellerIdx, MotionPreset.RECEIVE_OBJECT, packEnd, payDur, direction = -1, speed = 1.0f, expression = FacialExpression.LAUGH)
+
+                props += SceneProp(
+                    id = UUID.randomUUID().toString(),
+                    type = PropType.WEIGHING_SCALE,
+                    label = "দাঁড়িপাল্লা",
+                    scale = 1.0f,
+                    zOrder = 5,
+                    attachedCharacterId = seller.instance.id,
+                    attachJoint = com.example.domain.model.RigJoint.HAND_R,
+                    startTimeMs = cursorMs,
+                    endTimeMs = packEnd
+                )
+                props += SceneProp(
+                    id = UUID.randomUUID().toString(),
+                    type = PropType.BAG,
+                    label = "বাজারের ব্যাগ",
+                    colorHex = 0xFF059669,
+                    scale = 0.96f,
+                    zOrder = 4,
+                    attachedCharacterId = buyer.instance.id,
+                    attachJoint = com.example.domain.model.RigJoint.HAND_L,
+                    startTimeMs = cursorMs,
+                    endTimeMs = payEnd + 3000L
+                )
+                val dropId = UUID.randomUUID().toString()
+                props += SceneProp(
+                    id = dropId,
+                    type = if (isFish) PropType.FISH else PropType.VEGETABLE_BASKET,
+                    label = if (isFish) "মাছ" else "তাজা সবজি",
+                    x = 0.56f,
+                    y = 0.57f,
+                    scale = 0.78f,
+                    zOrder = 6,
+                    startTimeMs = weighEnd,
+                    endTimeMs = packEnd
+                )
+                val moneyId = UUID.randomUUID().toString()
+                props += SceneProp(
+                    id = moneyId,
+                    type = PropType.MONEY_NOTE,
+                    label = "টাকার নোট",
+                    x = buyer.currentX,
+                    y = 0.63f,
+                    scale = 0.85f,
+                    zOrder = 7,
+                    startTimeMs = packEnd,
+                    endTimeMs = payEnd
+                )
+                keyframes += listOf(
+                    Keyframe(UUID.randomUUID().toString(), dropId, KeyframeTargetType.PROP_POS_X, null, weighEnd, 0.56f),
+                    Keyframe(UUID.randomUUID().toString(), dropId, KeyframeTargetType.PROP_POS_X, null, packEnd, 0.37f),
+                    Keyframe(UUID.randomUUID().toString(), dropId, KeyframeTargetType.PROP_POS_Y, null, weighEnd, 0.57f),
+                    Keyframe(UUID.randomUUID().toString(), dropId, KeyframeTargetType.PROP_POS_Y, null, packEnd - 180L, 0.68f),
+                    Keyframe(UUID.randomUUID().toString(), dropId, KeyframeTargetType.PROP_SCALE, null, weighEnd, 0.78f),
+                    Keyframe(UUID.randomUUID().toString(), dropId, KeyframeTargetType.PROP_SCALE, null, packEnd, 0.28f),
+                    Keyframe(UUID.randomUUID().toString(), moneyId, KeyframeTargetType.PROP_POS_X, null, packEnd, buyer.currentX + 0.05f),
+                    Keyframe(UUID.randomUUID().toString(), moneyId, KeyframeTargetType.PROP_POS_X, null, payEnd, seller.currentX - 0.05f),
+                    Keyframe(UUID.randomUUID().toString(), moneyId, KeyframeTargetType.PROP_POS_Y, null, packEnd, 0.63f),
+                    Keyframe(UUID.randomUUID().toString(), moneyId, KeyframeTargetType.PROP_POS_Y, null, payEnd, 0.62f)
+                )
+                attachHeroCarriedProp(buyerIdx, PropType.BAG, payEnd)
+                focusCamera(null, cursorMs, packEnd, zoom = 1.24f, wide = true)
+                focusCamera(seller.instance.id, packEnd, payEnd, zoom = 1.44f)
+                cursorMs = payEnd
+                lastActiveActorIdx = buyerIdx
+                return
+            }
+
+            // 5. Tea Stall Pouring, Serving & Chatting
+            if ("চা বানা" in lower || "চা খা" in lower || "চা নি" in lower || ("চায়ের দোকান" in lower && "আড্ডা" in lower)) {
+                background = SceneBackground.BD_TEA_STALL
+                if (actors.isEmpty()) {
+                    spawnCharacter("মামুন ভাই চা-ওয়ালা", "দোকানদার চা", startX = 0.26f, facingRight = true, startMs = 0L, fallbackIdx = 0)
+                }
+                val vendorIdx = if (actors.size == 1 && sceneIndex == 0 && "দোকানদার" in actors[0].instance.name) 0
+                else if (actors.size >= 2 && actors[1].instance.name == "মামুন ভাই") 1
+                else spawnCharacter("মামুন ভাই", "দোকানদার চা", startX = 0.26f, facingRight = true, startMs = 0L, fallbackIdx = 1)
+                val customerIdx = if (vendorIdx == 0) {
+                    if (actors.size < 2) spawnCharacter("", "", startX = 0.58f, facingRight = false, startMs = 0L, fallbackIdx = 1) else 1
+                } else 0
+                if (actors.size < 3) {
+                    val friendIdx = spawnCharacter("", "", startX = 0.78f, facingRight = false, startMs = 0L, fallbackIdx = 2)
+                    addMotionWithContinuity(friendIdx, MotionPreset.TALK_SILENT, cursorMs, 2600L, direction = -1, speed = 1.0f, expression = FacialExpression.LAUGH)
+                }
+                val pourDur = 2000L
+                val drinkDur = 2100L
+                val pourEnd = cursorMs + pourDur
+                val drinkEnd = pourEnd + drinkDur
+
+                addMotionWithContinuity(vendorIdx, MotionPreset.POUR_TEA, cursorMs, pourDur, direction = 1, speed = 1.0f, expression = FacialExpression.SMILE)
+                addMotionWithContinuity(customerIdx, MotionPreset.RECEIVE_OBJECT, pourEnd - 400L, 700L, direction = -1, speed = 1.0f, expression = FacialExpression.SMILE)
+                addMotionWithContinuity(customerIdx, MotionPreset.DRINK, pourEnd, drinkDur, direction = -1, speed = 1.0f, expression = FacialExpression.SMILE)
+
+                props += SceneProp(
+                    id = UUID.randomUUID().toString(),
+                    type = PropType.TEA_KETTLE,
+                    label = "চায়ের কেতলি",
+                    scale = 0.95f,
+                    zOrder = 5,
+                    attachedCharacterId = actors[vendorIdx].instance.id,
+                    attachJoint = com.example.domain.model.RigJoint.HAND_R,
+                    startTimeMs = cursorMs,
+                    endTimeMs = pourEnd
+                )
+                props += SceneProp(
+                    id = UUID.randomUUID().toString(),
+                    type = PropType.TEA_CUP,
+                    label = "গরম চা",
+                    scale = 0.85f,
+                    zOrder = 5,
+                    attachedCharacterId = actors[customerIdx].instance.id,
+                    attachJoint = com.example.domain.model.RigJoint.HAND_R,
+                    startTimeMs = pourEnd - 300L,
+                    endTimeMs = drinkEnd
+                )
+                focusCamera(null, cursorMs, drinkEnd, zoom = 1.18f, wide = true)
+                cursorMs = drinkEnd
+                return
+            }
+
+            // 6. Road Salam / Passersby Greeting ("রাস্তায় কয়েকজনের সাথে কথা হবে সালাম দিবে")
+            if ("সালাম" in lower || ("রাস্তা" in lower && "কয়েকজন" in lower)) {
+                ensureAtLeastActors(1, clause, lower)
+                val pass1 = spawnCharacter("", "মানুষ রাস্তা", startX = 0.56f, facingRight = false, startMs = 0L, fallbackIdx = 1)
+                val pass2 = spawnCharacter("", "মানুষ রাস্তা", startX = 0.78f, facingRight = false, startMs = 0L, fallbackIdx = 2)
+                val greetDur = 1600L
+                val talkDur = 1800L
+                addMotionWithContinuity(0, MotionPreset.GREET_SALAM, cursorMs, greetDur, direction = 1, speed = 1.0f, expression = FacialExpression.SMILE)
+                addMotionWithContinuity(pass1, MotionPreset.GREET_SALAM, cursorMs + 250L, greetDur - 250L, direction = -1, speed = 1.0f, expression = FacialExpression.SMILE)
+                addMotionWithContinuity(pass2, MotionPreset.WAVE, cursorMs, greetDur, direction = -1, speed = 1.0f, expression = FacialExpression.SMILE)
+                addMotionWithContinuity(0, MotionPreset.TALK_SILENT, cursorMs + greetDur, talkDur, direction = 1, speed = 1.0f, expression = FacialExpression.SMILE)
+                addMotionWithContinuity(pass1, MotionPreset.TALK_SILENT, cursorMs + greetDur + 400L, talkDur, direction = -1, speed = 1.0f, expression = FacialExpression.SMILE)
+                focusCamera(null, cursorMs, cursorMs + greetDur + talkDur, zoom = 1.22f, wide = true)
+                cursorMs += greetDur + talkDur
+                return
+            }
 
             // Handle crowd / extra family members ("আরও লোকজন", "সবাই", "অনেক মানুষ", "বন্ধুরা")
             if ("আরও লোকজন" in lower || "অনেক লোক" in lower || "লোকজন" in lower || "পরিবার" in lower || "সবাই" in lower || "বন্ধুরা" in lower) {
@@ -958,19 +1479,32 @@ object SmartVoiceDirectorEngine {
                 return
             }
 
-            // Reply ("উত্তর দিবে", "প্রতিউত্তর", "জবাব")
+            // Reply ("উত্তর দিবে", "প্রতিউত্তর", "জবাব", "হাত তুলে উত্তর দেবে")
             if ("উত্তর" in lower || "জবাব" in lower || "বললো সে" in lower) {
                 ensureAtLeastActors(2, clause, lower)
-                val replyIdx = if (lastSpeakerIdx == 0) 1 else 0
+                val replyIdx = when {
+                    ("ছাত্র" in lower || "ছাত্রী" in lower) && actors.size >= 2 -> 1
+                    lastSpeakerIdx == 0 -> 1
+                    else -> 0
+                }
                 lastSpeakerIdx = replyIdx
                 lastActiveActorIdx = replyIdx
                 val otherX = actors.getOrNull(if (replyIdx == 0) 1 else 0)?.currentX ?: 0.5f
                 val dir = if (otherX >= actors[replyIdx].currentX) 1 else -1
-                val dur = 2600L
                 val expr = detectExpression(lower) ?: FacialExpression.SMILE
-                addMotionWithContinuity(replyIdx, MotionPreset.TALK_SILENT, cursorMs, dur, direction = dir, speed = 1.0f, expression = expr)
-                focusCamera(actors[replyIdx].instance.id, cursorMs, cursorMs + dur, zoom = 1.56f)
-                cursorMs += dur
+                if ("হাত তুল" in lower || "হাত তোল" in lower) {
+                    val raiseDur = 900L
+                    addMotionWithContinuity(replyIdx, MotionPreset.RAISE_HAND, cursorMs, raiseDur, direction = dir, speed = 1.0f, expression = expr)
+                    val talkDur = 1800L
+                    addMotionWithContinuity(replyIdx, MotionPreset.TALK_SILENT, cursorMs + raiseDur, talkDur, direction = dir, speed = 1.0f, expression = expr)
+                    focusCamera(actors[replyIdx].instance.id, cursorMs, cursorMs + raiseDur + talkDur, zoom = 1.56f)
+                    cursorMs += raiseDur + talkDur
+                } else {
+                    val dur = 2600L
+                    addMotionWithContinuity(replyIdx, MotionPreset.TALK_SILENT, cursorMs, dur, direction = dir, speed = 1.0f, expression = expr)
+                    focusCamera(actors[replyIdx].instance.id, cursorMs, cursorMs + dur, zoom = 1.56f)
+                    cursorMs += dur
+                }
                 return
             }
 
@@ -1174,6 +1708,12 @@ object SmartVoiceDirectorEngine {
                 MotionPreset.TALK_ON_PHONE -> PropType.PHONE
                 MotionPreset.DRINK -> PropType.TEA_CUP
                 MotionPreset.EAT -> PropType.RICE_PLATE
+                MotionPreset.WEIGH_GOODS -> PropType.WEIGHING_SCALE
+                MotionPreset.PACK_INTO_BAG -> PropType.BAG
+                MotionPreset.PAY_MONEY -> PropType.MONEY_NOTE
+                MotionPreset.CAST_FISHING_NET -> PropType.FISHING_NET
+                MotionPreset.POUR_TEA -> PropType.TEA_KETTLE
+                MotionPreset.TEACH_BOARD -> PropType.BLACKBOARD
                 else -> detectPropType(lower)
             } ?: return
 
@@ -1181,14 +1721,19 @@ object SmartVoiceDirectorEngine {
                 return
             }
             val isVehicle = propType in setOf(PropType.BICYCLE, PropType.RICKSHAW, PropType.VEHICLE, PropType.MOTORBIKE)
+            val isHandHeld = propType in setOf(
+                PropType.PHONE, PropType.TEA_CUP, PropType.RICE_PLATE, PropType.BAG, PropType.PARCEL,
+                PropType.UMBRELLA, PropType.WEIGHING_SCALE, PropType.MONEY_NOTE, PropType.TEA_KETTLE,
+                PropType.FISHING_NET, PropType.FISHING_ROD, PropType.FISH_BASKET
+            )
             props += SceneProp(
                 id = UUID.randomUUID().toString(),
                 type = propType,
                 label = propType.label,
-                x = actor.currentX,
-                y = actor.instance.y,
+                x = if (propType == PropType.BLACKBOARD) 0.20f else actor.currentX,
+                y = if (propType == PropType.BLACKBOARD) 0.48f else actor.instance.y,
                 scale = if (isVehicle) 1.55f else 0.95f,
-                attachedCharacterId = if (isVehicle || propType in setOf(PropType.PHONE, PropType.TEA_CUP, PropType.RICE_PLATE, PropType.BAG, PropType.PARCEL, PropType.UMBRELLA)) actor.instance.id else null,
+                attachedCharacterId = if (isVehicle || isHandHeld) actor.instance.id else null,
                 attachJoint = if (isVehicle) com.example.domain.model.RigJoint.HIP else com.example.domain.model.RigJoint.HAND_R,
                 startTimeMs = startMs,
                 endTimeMs = endMs
@@ -1213,6 +1758,25 @@ object SmartVoiceDirectorEngine {
                 spawnCharacter("", "", 0.45f, true, 0L, 0)
             }
             val finalDur = maxOf(cursorMs + 600L, 5000L).coerceAtMost(360_000L)
+
+            val heroId = actors.firstOrNull()?.instance?.id
+            val carried = carriedPropByHero
+            if (heroId != null && carried != null &&
+                props.none { it.attachedCharacterId == heroId && it.type == carried && (it.endTimeMs ?: 0L) >= finalDur - 200L }
+            ) {
+                props += SceneProp(
+                    id = UUID.randomUUID().toString(),
+                    type = carried,
+                    label = carried.label,
+                    colorHex = if (carried == PropType.BAG) 0xFF059669 else 0xFFF59E0B,
+                    scale = 0.92f,
+                    zOrder = 5,
+                    attachedCharacterId = heroId,
+                    attachJoint = com.example.domain.model.RigJoint.HAND_L,
+                    startTimeMs = carriedPropStartMs.coerceIn(0L, finalDur - 300L),
+                    endTimeMs = finalDur
+                )
+            }
 
             val finalChars = actors.map { track ->
                 track.instance.copy(endTimeMs = track.endTimeMs ?: finalDur)
@@ -1286,20 +1850,20 @@ object SmartVoiceDirectorEngine {
     // --- Shared NLP Detection Helpers ---
 
     fun detectBackground(lower: String): SceneBackground? = when {
-        "চায়ের দোকান" in lower || "চা দোকান" in lower || "টং" in lower -> SceneBackground.BD_TEA_STALL
-        "নদী" in lower || "নৌকা" in lower || "ঘাট" in lower -> SceneBackground.BD_RIVER_BOAT
+        "চায়ের দোকান" in lower || "চা দোকান" in lower || "টং" in lower || "চা বানা" in lower -> SceneBackground.BD_TEA_STALL
+        "নদী" in lower || "নৌকা" in lower || "ঘাট" in lower || "পুকুর" in lower || "জাল ফেল" in lower || "বেলে মাছ" in lower && "বাজার" !in lower && "বাড়ি" !in lower -> SceneBackground.BD_RIVER_BOAT
         "ডাইনিং" in lower || "খাবার ঘর" in lower -> SceneBackground.BD_DINING
         "শোবার ঘর" in lower || "বেডরুম" in lower || "বিছানা" in lower -> SceneBackground.BEDROOM
         "বসার ঘর" in lower || "ড্রয়িং" in lower -> SceneBackground.LIVING_ROOM
         "রান্নাঘর" in lower -> SceneBackground.KITCHEN
+        "বাজার" in lower || "মার্কেট" in lower || "হাট" in lower || "দোকানদার" in lower || "বেচাকেনা" in lower -> SceneBackground.MARKET
         "বাড়ি" in lower || "বাসা" in lower || "উঠান" in lower -> SceneBackground.BD_VILLAGE_HOME
         "গ্রাম" in lower -> SceneBackground.VILLAGE
         "রেলস্টেশন" in lower || "রেল স্টেশন" in lower || "স্টেশন" in lower -> SceneBackground.TRAIN_STATION
         "বাস স্টেশন" in lower || "বাসস্ট্যান্ড" in lower -> SceneBackground.BUS_STATION
         "বিমানবন্দর" in lower || "এয়ারপোর্ট" in lower -> SceneBackground.AIRPORT
-        "স্কুল" in lower || "বিদ্যালয়" in lower -> SceneBackground.BD_SCHOOL
-        "ক্লাস" in lower || "শ্রেণিকক্ষ" in lower -> SceneBackground.CLASSROOM
-        "বাজার" in lower || "মার্কেট" in lower -> SceneBackground.MARKET
+        "ক্লাস" in lower || "শ্রেণিকক্ষ" in lower || "ব্ল্যাকবোর্ড" in lower || "বেঞ্চ" in lower || "শিক্ষা দি" in lower || "পড়াচ্ছে" in lower -> SceneBackground.CLASSROOM
+        "স্কুল" in lower || "ইস্কুল" in lower || "বিদ্যালয়" in lower -> SceneBackground.BD_SCHOOL
         "হাসপাতাল" in lower || "হসপিটাল" in lower -> SceneBackground.HOSPITAL
         "অফিস" in lower -> SceneBackground.OFFICE
         "রেস্টুরেন্ট" in lower || "হোটেল" in lower -> SceneBackground.RESTAURANT
@@ -1332,19 +1896,29 @@ object SmartVoiceDirectorEngine {
     }
 
     fun detectPropType(lower: String): PropType? = when {
+        "দাঁড়িপাল্লা" in lower || "পাল্লা" in lower || "ওজন" in lower -> PropType.WEIGHING_SCALE
+        "ব্ল্যাকবোর্ড" in lower || "বোর্ড" in lower -> PropType.BLACKBOARD
+        "বেঞ্চ" in lower -> PropType.SCHOOL_BENCH
+        "মাছের ঝুড়ি" in lower || ("ঝুড়ি" in lower && "মাছ" in lower) -> PropType.FISH_BASKET
+        "জাল" in lower -> PropType.FISHING_NET
+        "ছিপ" in lower || "বড়শি" in lower -> PropType.FISHING_ROD
+        "কেতলি" in lower -> PropType.TEA_KETTLE
+        "সবজি" in lower || "তরকারি" in lower -> PropType.VEGETABLE_BASKET
+        "মাছ" in lower || "বেলে" in lower -> PropType.FISH
+        "টাকা" in lower || "নোট" in lower || "পয়সা" in lower -> PropType.MONEY_NOTE
         "সাইকেল" in lower -> PropType.BICYCLE
         "রিকশা" in lower -> PropType.RICKSHAW
         "মোটরসাইকেল" in lower || "বাইক" in lower -> PropType.MOTORBIKE
         "গাড়ি" in lower || "সিএনজি" in lower -> PropType.VEHICLE
         "ট্রাক" in lower -> PropType.TRUCK
-        "পার্সেল" in lower || "বক্স" in lower -> PropType.PARCEL
+        "পার্সেল" in lower || "প্যাকেট" in lower || "বক্স" in lower -> PropType.PARCEL
         "ফোন" in lower || "মোবাইল" in lower -> PropType.PHONE
-        "চায়ের কাপ" in lower || ("চা" in lower && ("খা" in lower || "পান" in lower || "কাপ" in lower || "দাও" in lower)) -> PropType.TEA_CUP
+        "চায়ের কাপ" in lower || ("চা" in lower && ("খা" in lower || "পান" in lower || "কাপ" in lower || "দাও" in lower || "নি" in lower)) -> PropType.TEA_CUP
         "ভাত" in lower || "খাবার" in lower -> PropType.RICE_PLATE
         "ছাতা" in lower -> PropType.UMBRELLA
-        "ব্যাগ" in lower -> PropType.BAG
+        "ব্যাগ" in lower || "থলে" in lower -> PropType.BAG
         "বই" in lower || "খাতা" in lower -> PropType.BOOK
-        "চেয়ার" in lower || "বেঞ্চ" in lower -> PropType.CHAIR
+        "চেয়ার" in lower -> PropType.CHAIR
         "টেবিল" in lower -> PropType.TABLE
         "ব্যাট" in lower || "ক্রিকেট" in lower -> PropType.CRICKET_BAT
         "বল" in lower || "খেলনা" in lower -> PropType.TOY
@@ -1353,25 +1927,34 @@ object SmartVoiceDirectorEngine {
     }
 
     fun detectMotionPreset(lower: String): MotionPreset? = when {
+        "দাঁড়িপাল্লা" in lower || "মাপে" in lower || "মাপা" in lower -> MotionPreset.WEIGH_GOODS
+        "ব্যাগে" in lower || "ব্যাগের ভিতর" in lower || "থলেতে" in lower || ("ভিতর" in lower && "পড়ে" in lower) -> MotionPreset.PACK_INTO_BAG
+        "টাকা দে" in lower || "টাকা দি" in lower || "দাম দি" in lower -> MotionPreset.PAY_MONEY
+        "জাল ফেল" in lower || "ছিপ ফেল" in lower || "মাছ ধর" in lower -> MotionPreset.CAST_FISHING_NET
+        "চা বানা" in lower || "চা ঢাল" in lower -> MotionPreset.POUR_TEA
+        "শিক্ষা দি" in lower || "পড়াচ্ছে" in lower || "বোর্ডে" in lower -> MotionPreset.TEACH_BOARD
+        "সালাম" in lower || "নমস্কার" in lower -> MotionPreset.GREET_SALAM
+        "প্যাকেট দে" in lower || "হাতে দে" in lower -> MotionPreset.GIVE_OBJECT
+        "প্যাকেট নে" in lower -> MotionPreset.RECEIVE_OBJECT
         "ফোনে কথা" in lower || "মোবাইলে কথা" in lower || "ফোন কর" in lower -> MotionPreset.TALK_ON_PHONE
         "কথা বল" in lower || "বলে" in lower || "জিজ্ঞাসা" in lower || "গল্প কর" in lower -> MotionPreset.TALK_SILENT
         "সাইকেল" in lower || "বাইক চালা" in lower -> MotionPreset.RIDE_BIKE
         "রিকশা" in lower -> MotionPreset.RIDE_RICKSHAW
-        "গাড়ি চালা" in lower -> MotionPreset.DRIVE_CAR
+        "গাড়ি চালা" in lower || "গাড়িতে চড়" in lower -> MotionPreset.DRIVE_CAR
         "দৌড়" in lower || "ছুট" in lower -> MotionPreset.RUN
         "সামনে আস" in lower -> MotionPreset.WALK_TOWARD
         "পিছনে যা" in lower -> MotionPreset.WALK_AWAY
-        "হাঁট" in lower || "আসবে" in lower || "হেঁটে" in lower -> MotionPreset.WALK
+        "হাঁট" in lower || "আসবে" in lower || "হেঁটে" in lower || "বের হবে" in lower -> MotionPreset.WALK
         "বসবে" in lower || "বসো" in lower || "বসে" in lower -> MotionPreset.SIT
         "মেঝেতে বস" in lower -> MotionPreset.SIT_FLOOR
         "শুয়ে" in lower || "শোও" in lower || "ঘুমা" in lower -> MotionPreset.LIE_DOWN
         "দাঁড়" in lower -> MotionPreset.STAND
         "লাফ" in lower -> MotionPreset.JUMP
-        "চা খা" in lower || "পান কর" in lower -> MotionPreset.DRINK
+        "চা খা" in lower || "চা পান" in lower || "পান কর" in lower -> MotionPreset.DRINK
         "ভাত খা" in lower || "খাবার খা" in lower -> MotionPreset.EAT
         "হাত নাড়" in lower || "ডাক" in lower || "বিদায়" in lower -> MotionPreset.WAVE
         "হাততালি" in lower || "তালি" in lower -> MotionPreset.CLAP
-        "হাত তোল" in lower -> MotionPreset.RAISE_HAND
+        "হাত তোল" in lower || "হাত তুল" in lower -> MotionPreset.RAISE_HAND
         "দেখাও" in lower || "ইশারা" in lower -> MotionPreset.POINT
         "নাচ" in lower -> MotionPreset.HAPPY_DANCE
         "খুশি" in lower || "উল্লাস" in lower || "হাস" in lower -> MotionPreset.EMOTION_HAPPY
@@ -1406,9 +1989,10 @@ object SmartVoiceDirectorEngine {
 
     private fun hasCharacterIndicator(lower: String): Boolean {
         val keys = listOf(
-            "চরিত্র", "মানুষ", "লোক", "দাদু", "দাদি", "বাবা", "মা", "ছেলে", "মেয়ে",
-            "শিশু", "ছাত্র", "ছাত্রী", "পুলিশ", "ডাক্তার", "কৃষক", "হিরো",
-            "পাঞ্জাবি", "শাড়ি", "শার্ট", "হুডি", "চশমা", "টুপি"
+            "চরিত্র", "মানুষ", "লোক", "দাদু", "দাদি", "বাবা", "মা", "বউ", "স্ত্রী", "ছেলে", "মেয়ে",
+            "শিশু", "ছাত্র", "ছাত্রী", "শিক্ষক", "শিক্ষিকা", "দোকানদার", "জেলে",
+            "পুলিশ", "ডাক্তার", "কৃষক", "হিরো",
+            "পাঞ্জাবি", "শাড়ি", "শাড়ী", "শার্ট", "হুডি", "চশমা", "টুপি"
         ) + knownNames.map { it.lowercase() }
         return keys.any { it in lower }
     }

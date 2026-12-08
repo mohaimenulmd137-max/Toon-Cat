@@ -691,6 +691,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     AutomationEngine.applyDriveVehicleAutomation(s, characterInstanceId, isRickshaw = false, startTimeMs = start, durationMs = dur, direction = direction)
                 MotionPreset.RIDE_RICKSHAW ->
                     AutomationEngine.applyDriveVehicleAutomation(s, characterInstanceId, isRickshaw = true, startTimeMs = start, durationMs = dur, direction = direction)
+                MotionPreset.CAST_FISHING_NET ->
+                    AutomationEngine.applyFishingNetAutomation(s, characterInstanceId, start, dur)
                 else -> {
                     val freeRow = findFreeRow(
                         existing = s.motionClips.map { Triple(it.trackRow, it.startTimeMs, it.endTimeMs) },
@@ -708,7 +710,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         trackRow = freeRow
                     )
                     _selectedTimelineClip.value = TimelineClipSelection(TimelineClipCategory.BODY_MOTION, clip.id)
-                    s.copy(motionClips = s.motionClips + clip)
+                    val extraProp = autoPropForDailyMotion(s, characterInstanceId, preset, start, end)
+                    s.copy(
+                        motionClips = s.motionClips + clip,
+                        props = if (extraProp != null) s.props + extraProp else s.props
+                    )
                 }
             }
             var next = baseScene
@@ -1454,6 +1460,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     AutomationEngine.applyDriveVehicleAutomation(s, charId, isRickshaw = false, startTimeMs = start, durationMs = totalDur, direction = direction)
                 preset == MotionPreset.RIDE_RICKSHAW ->
                     AutomationEngine.applyDriveVehicleAutomation(s, charId, isRickshaw = true, startTimeMs = start, durationMs = totalDur, direction = direction)
+                preset == MotionPreset.CAST_FISHING_NET ->
+                    AutomationEngine.applyFishingNetAutomation(s, charId, start, totalDur)
                 else -> {
                     val freeRow = findFreeRow(
                         existing = s.motionClips.map { Triple(it.trackRow, it.startTimeMs, it.endTimeMs) },
@@ -1474,7 +1482,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         trackRow = freeRow
                     )
                     _selectedTimelineClip.value = TimelineClipSelection(TimelineClipCategory.BODY_MOTION, clip.id)
-                    s.copy(motionClips = s.motionClips + clip)
+                    val extraProp = autoPropForDailyMotion(s, charId, preset, start, start + totalDur)
+                    s.copy(
+                        motionClips = s.motionClips + clip,
+                        props = if (extraProp != null) s.props + extraProp else s.props
+                    )
                 }
             }
             if (start + totalDur > updated.durationMs) {
@@ -1483,6 +1495,38 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             updated
         }
         showNotice("${preset.label} অ্যানিমেশন যোগ করা হয়েছে")
+    }
+
+    private fun autoPropForDailyMotion(
+        scene: StudioScene,
+        charId: String,
+        preset: MotionPreset,
+        startMs: Long,
+        endMs: Long
+    ): SceneProp? {
+        val actor = scene.characters.find { it.id == charId } ?: return null
+        val propType = when (preset) {
+            MotionPreset.WEIGH_GOODS -> PropType.WEIGHING_SCALE
+            MotionPreset.PACK_INTO_BAG -> PropType.BAG
+            MotionPreset.PAY_MONEY -> PropType.MONEY_NOTE
+            MotionPreset.POUR_TEA -> PropType.TEA_KETTLE
+            MotionPreset.TEACH_BOARD -> if (scene.props.none { it.type == PropType.BLACKBOARD }) PropType.BLACKBOARD else return null
+            else -> return null
+        }
+        val isStaticBoard = propType == PropType.BLACKBOARD
+        return SceneProp(
+            id = UUID.randomUUID().toString(),
+            type = propType,
+            label = propType.label,
+            x = actor.x,
+            y = if (isStaticBoard) 0.48f else actor.y,
+            scale = if (isStaticBoard) 1.35f else 0.95f,
+            zOrder = if (isStaticBoard) 1 else 5,
+            attachedCharacterId = if (isStaticBoard) null else charId,
+            attachJoint = RigJoint.HAND_R,
+            startTimeMs = startMs,
+            endTimeMs = if (isStaticBoard) maxOf(scene.durationMs, endMs + 1000L) else endMs
+        )
     }
 
     fun setCharacterFaceState(expression: FacialExpression, eyeDirection: EyeDirection, autoBlink: Boolean) {

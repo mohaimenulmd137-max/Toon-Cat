@@ -169,6 +169,33 @@ object StoryTemplateCatalog {
 
     val templates: List<ReadyStoryTemplate> = listOf(
         ReadyStoryTemplate(
+            id = "tpl_karim_bazar_30s",
+            title = "করিম মিয়ার বাজার যাত্রা (৩০ সে.)",
+            subtitle = "৪ দৃশ্য • বাড়ি থেকে প্যাকেট নিয়ে পথে সালাম ও দাঁড়িপাল্লায় মেপে সবজি কেনা",
+            category = "দৈনন্দিন জীবন",
+            badgeText = "০:৩০ • ৪ দৃশ্য",
+            starterScript = "করিম মিয়া বাড়ি থেকে বের হয়ে স্ত্রীর হাত থেকে প্যাকেট নিল, পথে সালাম-কথা বলে বাজারে দাঁড়িপাল্লায় মেপে ব্যাগে সবজি ভরে টাকা দিয়ে বাড়ি ফিরল।",
+            scenesBuilder = { buildKarimBazarThirtySecondScenes() }
+        ),
+        ReadyStoryTemplate(
+            id = "tpl_bele_fish_market",
+            title = "জাল ফেলে বেলে মাছ ধরা ও বিক্রি",
+            subtitle = "৩ দৃশ্য • নদীতে জাল ফেলে মাছ ধরা, বাড়িতে আনা ও বাজারে মেপে বিক্রি",
+            category = "দৈনন্দিন জীবন",
+            badgeText = "৩ দৃশ্য • মাছ ধরা",
+            starterScript = "রহিম চাচা নদীর ঘাটে জাল ফেলে বেলে মাছ ধরলো, ঝুড়িতে করে বাড়ি এনে বাজারে দাঁড়িপাল্লায় মেপে বিক্রি করলো।",
+            scenesBuilder = { buildBeleFishStoryScenes() }
+        ),
+        ReadyStoryTemplate(
+            id = "tpl_school_tea_stall",
+            title = "স্কুলে পাঠদান ও চায়ের দোকানে আড্ডা",
+            subtitle = "২ দৃশ্য • শাড়ি পরা শিক্ষিকা বেঞ্চে বসা ছাত্রদের পড়াচ্ছেন ও চায়ের দোকানে চা বানানো",
+            category = "দৈনন্দিন জীবন",
+            badgeText = "২ দৃশ্য • স্কুল+চা",
+            starterScript = "ক্লাসরুমে শিক্ষিকা ব্ল্যাকবোর্ডে পড়াচ্ছেন ও ছাত্ররা হাত তুলে উত্তর দিচ্ছে, এরপর চায়ের দোকানে আড্ডা ও চা পরিবেশন।",
+            scenesBuilder = { buildSchoolAndTeaStallScenes() }
+        ),
+        ReadyStoryTemplate(
             id = "tpl_parcel_mission_5min",
             title = "রেলস্টেশনের পার্সেল মিশন (৫ মিনিট)",
             subtitle = "৫ দৃশ্য • ৩০০ সেকেন্ডের পূর্ণ অ্যাকশন মুভি (ভয়েস ছাড়া ভিজুয়াল)",
@@ -687,6 +714,216 @@ object StoryTemplateCatalog {
         volume = 0.25f,
         loop = true
     )
+
+    private fun buildKarimBazarThirtySecondScenes(): List<StudioScene> {
+        val karim1 = SceneCharacterInstance("kb_s1_karim", "char_rickshaw_karim", "করিম মিয়া", x = 0.28f, y = 0.77f, facingRight = true, zOrder = 3)
+        val wife1 = SceneCharacterInstance("kb_s1_wife", "char_nadia", "স্ত্রী", x = 0.46f, y = 0.77f, facingRight = false, zOrder = 2)
+        val child1 = SceneCharacterInstance("kb_s1_child", "char_pip", "সন্তান", x = 0.62f, y = 0.77f, facingRight = false, zOrder = 2)
+        val baseS1 = StudioScene(
+            id = UUID.randomUUID().toString(),
+            name = "দৃশ্য ১: বাড়ি থেকে প্যাকেট নিয়ে রওনা (০:০০–০:০৭)",
+            background = SceneBackground.BD_VILLAGE_HOME,
+            lighting = LightingMood.DAYLIGHT,
+            durationMs = 7500L,
+            characters = listOf(karim1, wife1, child1),
+            motionClips = listOf(
+                MotionClip(UUID.randomUUID().toString(), child1.id, MotionPreset.WAVE, 400L, 2800L),
+                MotionClip(UUID.randomUUID().toString(), karim1.id, MotionPreset.WALK, 4200L, 7300L, direction = 1)
+            ),
+            audioClips = listOf(
+                sfxClip("footstep_grass", "উঠানে হাঁটা", 4200L, 2800L),
+                musicClip("music_ambient", "সকালের শান্ত সুর")
+            ),
+            cameras = defaultThreeCameras(karim1, wife1)
+        )
+        val scene1 = AutomationEngine.applyPacketHandoffAutomation(baseS1, wife1.id, karim1.id, 1200L, PropType.PARCEL)
+            .copy(durationMs = 7500L)
+            .let { AutomationEngine.generateAutoCameraCuts(it) }
+
+        val karim2 = SceneCharacterInstance("kb_s2_karim", "char_rickshaw_karim", "করিম মিয়া", x = 0.18f, y = 0.77f, facingRight = true, zOrder = 3)
+        val friend2 = SceneCharacterInstance("kb_s2_friend", "char_arif", "প্রতিবেশী", x = 0.62f, y = 0.77f, facingRight = false, zOrder = 2)
+        val scene2 = StudioScene(
+            id = UUID.randomUUID().toString(),
+            name = "দৃশ্য ২: রাস্তায় সালাম ও কথাবার্তা (০:০৭–০:১৫)",
+            background = SceneBackground.BD_CITY_STREET,
+            lighting = LightingMood.DAYLIGHT,
+            durationMs = 7500L,
+            characters = listOf(karim2, friend2),
+            props = listOf(
+                SceneProp(UUID.randomUUID().toString(), PropType.PARCEL, "হাতের প্যাকেট", scale = 0.85f, attachedCharacterId = karim2.id, startTimeMs = 0L, endTimeMs = 7500L, zOrder = 5)
+            ),
+            motionClips = listOf(
+                MotionClip(UUID.randomUUID().toString(), karim2.id, MotionPreset.WALK, 0L, 2200L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), karim2.id, MotionPreset.GREET_SALAM, 2200L, 3800L),
+                MotionClip(UUID.randomUUID().toString(), friend2.id, MotionPreset.GREET_SALAM, 2400L, 3900L),
+                MotionClip(UUID.randomUUID().toString(), karim2.id, MotionPreset.TALK_SILENT, 3900L, 5600L),
+                MotionClip(UUID.randomUUID().toString(), friend2.id, MotionPreset.TALK_SILENT, 5600L, 7300L)
+            ),
+            audioClips = listOf(
+                sfxClip("footstep_concrete", "রাস্তার পায়ের শব্দ", 0L, 2200L),
+                musicClip("music_ambient", "রাস্তার পরিবেশ সুর")
+            ),
+            cameras = defaultThreeCameras(karim2, friend2)
+        ).let { AutomationEngine.generateAutoCameraCuts(it) }
+
+        val seller3 = SceneCharacterInstance("kb_s3_seller", "char_tea_mamun", "সবজি দোকানদার", x = 0.34f, y = 0.77f, facingRight = true, zOrder = 2)
+        val karim3 = SceneCharacterInstance("kb_s3_karim", "char_rickshaw_karim", "করিম মিয়া", x = 0.60f, y = 0.77f, facingRight = false, zOrder = 3)
+        val crowd3 = SceneCharacterInstance("kb_s3_crowd", "char_sara", "ক্রেতা", x = 0.82f, y = 0.77f, facingRight = false, zOrder = 1)
+        val baseS3 = StudioScene(
+            id = UUID.randomUUID().toString(),
+            name = "দৃশ্য ৩: বাজারে দাঁড়িপাল্লায় মেপে কেনাকাটা (০:১৫–০:২৪)",
+            background = SceneBackground.MARKET,
+            lighting = LightingMood.DAYLIGHT,
+            durationMs = 9000L,
+            characters = listOf(seller3, karim3, crowd3),
+            props = listOf(
+                SceneProp(UUID.randomUUID().toString(), PropType.CRATE, "সবজির ক্যারেট", x = 0.24f, y = 0.79f, zOrder = 2),
+                SceneProp(UUID.randomUUID().toString(), PropType.VEGETABLE_BASKET, "তাজা সবজি", x = 0.36f, y = 0.77f, zOrder = 2)
+            ),
+            motionClips = listOf(
+                MotionClip(UUID.randomUUID().toString(), crowd3.id, MotionPreset.TALK_SILENT, 400L, 4200L)
+            ),
+            audioClips = listOf(musicClip("music_happy", "ব্যস্ত বাজারের সুর")),
+            cameras = defaultThreeCameras(seller3, karim3)
+        )
+        val scene3 = AutomationEngine.applyWeighingAndBuyingAutomation(baseS3, seller3.id, karim3.id, 1200L, isFish = false)
+            .copy(durationMs = 9000L)
+            .let { AutomationEngine.generateAutoCameraCuts(it) }
+
+        val karim4 = SceneCharacterInstance("kb_s4_karim", "char_rickshaw_karim", "করিম মিয়া", x = 0.22f, y = 0.77f, facingRight = true, zOrder = 3)
+        val wife4 = SceneCharacterInstance("kb_s4_wife", "char_nadia", "স্ত্রী", x = 0.68f, y = 0.77f, facingRight = false, zOrder = 2)
+        val scene4 = StudioScene(
+            id = UUID.randomUUID().toString(),
+            name = "দৃশ্য ৪: বাজারের ব্যাগ নিয়ে বাড়ি ফেরা (০:২৪–০:৩০)",
+            background = SceneBackground.BD_VILLAGE_HOME,
+            lighting = LightingMood.GOLDEN_HOUR,
+            durationMs = 6000L,
+            characters = listOf(karim4, wife4),
+            props = listOf(
+                SceneProp(UUID.randomUUID().toString(), PropType.BAG, "ভর্তি বাজারের ব্যাগ", colorHex = 0xFF059669, attachedCharacterId = karim4.id, zOrder = 5)
+            ),
+            motionClips = listOf(
+                MotionClip(UUID.randomUUID().toString(), karim4.id, MotionPreset.WALK, 0L, 3200L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), wife4.id, MotionPreset.WAVE, 2600L, 5400L),
+                MotionClip(UUID.randomUUID().toString(), karim4.id, MotionPreset.EMOTION_HAPPY, 3600L, 5800L)
+            ),
+            audioClips = listOf(
+                sfxClip("footstep_grass", "বাড়ির পথে হাঁটা", 0L, 3200L),
+                musicClip("music_happy", "বাড়ি ফেরার সুখের সুর")
+            ),
+            cameras = defaultThreeCameras(karim4, wife4)
+        ).let { AutomationEngine.generateAutoCameraCuts(it) }
+
+        return listOf(scene1, scene2, scene3, scene4)
+    }
+
+    private fun buildBeleFishStoryScenes(): List<StudioScene> {
+        val fisher1 = SceneCharacterInstance("bf_s1_fisher", "char_farmer_rahim", "রহিম চাচা", x = 0.34f, y = 0.77f, facingRight = true, zOrder = 3)
+        val baseS1 = StudioScene(
+            id = UUID.randomUUID().toString(),
+            name = "দৃশ্য ১: নদীতে জাল ফেলে বেলে মাছ ধরা",
+            background = SceneBackground.BD_RIVER_BOAT,
+            lighting = LightingMood.DAYLIGHT,
+            durationMs = 6500L,
+            characters = listOf(fisher1),
+            motionClips = listOf(
+                MotionClip(UUID.randomUUID().toString(), fisher1.id, MotionPreset.WALK, 0L, 1400L),
+                MotionClip(UUID.randomUUID().toString(), fisher1.id, MotionPreset.EMOTION_HAPPY, 4600L, 6200L)
+            ),
+            audioClips = listOf(musicClip("music_ambient", "নদীর ঘাটের সুর")),
+            cameras = defaultThreeCameras(fisher1, fisher1)
+        )
+        val scene1 = AutomationEngine.applyFishingNetAutomation(baseS1, fisher1.id, 1500L, 2800L)
+            .copy(durationMs = 6500L)
+            .let { AutomationEngine.generateAutoCameraCuts(it) }
+
+        val fisher2 = SceneCharacterInstance("bf_s2_fisher", "char_farmer_rahim", "রহিম চাচা", x = 0.28f, y = 0.77f, facingRight = true, zOrder = 3)
+        val wife2 = SceneCharacterInstance("bf_s2_wife", "char_nadia", "গৃহিণী", x = 0.66f, y = 0.77f, facingRight = false, zOrder = 2)
+        val scene2 = StudioScene(
+            id = UUID.randomUUID().toString(),
+            name = "দৃশ্য ২: মাছের ঝুড়ি বাড়ি আনা",
+            background = SceneBackground.BD_VILLAGE_HOME,
+            lighting = LightingMood.DAYLIGHT,
+            durationMs = 5500L,
+            characters = listOf(fisher2, wife2),
+            props = listOf(
+                SceneProp(UUID.randomUUID().toString(), PropType.FISH_BASKET, "বেলে মাছের ঝুড়ি", attachedCharacterId = fisher2.id, zOrder = 5)
+            ),
+            motionClips = listOf(
+                MotionClip(UUID.randomUUID().toString(), fisher2.id, MotionPreset.WALK, 0L, 2600L, direction = 1),
+                MotionClip(UUID.randomUUID().toString(), wife2.id, MotionPreset.CLAP, 2600L, 4800L)
+            ),
+            audioClips = listOf(musicClip("music_happy", "বাড়ির আনন্দ সুর")),
+            cameras = defaultThreeCameras(fisher2, wife2)
+        ).let { AutomationEngine.generateAutoCameraCuts(it) }
+
+        val seller3 = SceneCharacterInstance("bf_s3_seller", "char_farmer_rahim", "রহিম চাচা", x = 0.34f, y = 0.77f, facingRight = true, zOrder = 2)
+        val buyer3 = SceneCharacterInstance("bf_s3_buyer", "char_arif", "ক্রেতা", x = 0.62f, y = 0.77f, facingRight = false, zOrder = 3)
+        val baseS3 = StudioScene(
+            id = UUID.randomUUID().toString(),
+            name = "দৃশ্য ৩: বাজারে দাঁড়িপাল্লায় মেপে মাছ বিক্রি",
+            background = SceneBackground.MARKET,
+            lighting = LightingMood.GOLDEN_HOUR,
+            durationMs = 8000L,
+            characters = listOf(seller3, buyer3),
+            props = listOf(
+                SceneProp(UUID.randomUUID().toString(), PropType.FISH_BASKET, "মাছের ডালা", x = 0.25f, y = 0.78f, zOrder = 2)
+            ),
+            audioClips = listOf(musicClip("music_happy", "মাছ বাজারের সুর")),
+            cameras = defaultThreeCameras(seller3, buyer3)
+        )
+        val scene3 = AutomationEngine.applyWeighingAndBuyingAutomation(baseS3, seller3.id, buyer3.id, 1000L, isFish = true)
+            .copy(durationMs = 8000L)
+            .let { AutomationEngine.generateAutoCameraCuts(it) }
+
+        return listOf(scene1, scene2, scene3)
+    }
+
+    private fun buildSchoolAndTeaStallScenes(): List<StudioScene> {
+        val teacher = SceneCharacterInstance("st_s1_teacher", "char_maya", "শিক্ষিকা (শাড়ি)", x = 0.24f, y = 0.77f, facingRight = true, zOrder = 3)
+        val st1 = SceneCharacterInstance("st_s1_st1", "char_student_rafiq", "রফিক", x = 0.56f, y = 0.77f, facingRight = false, zOrder = 2)
+        val st2 = SceneCharacterInstance("st_s1_st2", "char_student_tuli", "তুলি", x = 0.72f, y = 0.77f, facingRight = false, zOrder = 2)
+        val st3 = SceneCharacterInstance("st_s1_st3", "char_pip", "পিপ", x = 0.86f, y = 0.77f, facingRight = false, zOrder = 2)
+        val baseS1 = StudioScene(
+            id = UUID.randomUUID().toString(),
+            name = "দৃশ্য ১: স্কুলে পাঠদান ও ছাত্রদের উত্তর",
+            background = SceneBackground.CLASSROOM,
+            lighting = LightingMood.DAYLIGHT,
+            durationMs = 7000L,
+            characters = listOf(teacher, st1, st2, st3),
+            audioClips = listOf(musicClip("music_ambient", "স্কুল ক্লাসের সুর")),
+            cameras = defaultThreeCameras(teacher, st1)
+        )
+        val scene1 = AutomationEngine.applyClassroomTeachAutomation(
+            scene = baseS1,
+            teacherId = teacher.id,
+            studentIds = listOf(st1.id, st2.id, st3.id),
+            startTimeMs = 600L
+        ).copy(durationMs = 7000L).let { AutomationEngine.generateAutoCameraCuts(it) }
+
+        val vendor = SceneCharacterInstance("st_s2_vendor", "char_tea_mamun", "চা দোকানদার", x = 0.34f, y = 0.77f, facingRight = true, zOrder = 2)
+        val cust1 = SceneCharacterInstance("st_s2_cust1", "char_dada", "মুরব্বি", x = 0.58f, y = 0.77f, facingRight = false, zOrder = 3)
+        val cust2 = SceneCharacterInstance("st_s2_cust2", "char_arif", "আরিফ", x = 0.78f, y = 0.77f, facingRight = false, zOrder = 3)
+        val baseS2 = StudioScene(
+            id = UUID.randomUUID().toString(),
+            name = "দৃশ্য ২: চায়ের দোকানে চা বানানো ও আড্ডা",
+            background = SceneBackground.BD_TEA_STALL,
+            lighting = LightingMood.GOLDEN_HOUR,
+            durationMs = 7000L,
+            characters = listOf(vendor, cust1, cust2),
+            motionClips = listOf(
+                MotionClip(UUID.randomUUID().toString(), cust2.id, MotionPreset.TALK_SILENT, 800L, 4200L),
+                MotionClip(UUID.randomUUID().toString(), cust1.id, MotionPreset.TALK_SILENT, 4200L, 6500L)
+            ),
+            audioClips = listOf(musicClip("music_happy", "চায়ের আড্ডার সুর")),
+            cameras = defaultThreeCameras(vendor, cust1)
+        )
+        val scene2 = AutomationEngine.applyTeaStallServeAutomation(baseS2, vendor.id, cust1.id, 800L)
+            .copy(durationMs = 7000L)
+            .let { AutomationEngine.generateAutoCameraCuts(it) }
+
+        return listOf(scene1, scene2)
+    }
 
     private fun defaultThreeCameras(c1: SceneCharacterInstance, c2: SceneCharacterInstance): List<CameraNode> {
         val (p1x, p1y, z1) = AnimationEvaluator.clampCameraToBounds(c1.x - 0.5f, -0.10f, 1.6f)
