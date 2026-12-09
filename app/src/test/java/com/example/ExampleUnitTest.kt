@@ -985,6 +985,133 @@ class ExampleUnitTest {
             }
         }
     }
+
+    @Test
+    fun `ten scene canal screenplay parses all 10 scenes deduplicates 4 characters and generates free per-character voices`() {
+        val library = ProjectRepository.defaultCharacterLibrary()
+        val screenplay = """
+            দৃশ্য ১ (০:০০ – ০:১৫): ভোরের আলো ও শুকনো খাল
+            পরিবেশ ও আলো: গ্রামের পাশের একটি বিশাল কিন্তু শুকনো খাল। মাটি ফাটা। ভোরের হালকা গোলাপি ও সোনালী আলো ছড়িয়ে আছে। দূরে একটা সবুজ ধানক্ষেত।
+            ক্যামেরা ও সাউন্ড: আকাশ থেকে ক্যামেরা ধীরে ধীরে নিচে নেমে আসবে। পেছনে হালকা পাখির কিচিরমিচির।
+            কে কোথায় ও হাত-ভঙ্গি: রাতুল ও মিনা খালের শুকনো পাড়ে দাঁড়িয়ে আছে। রাতুলের চোখে চশমা, পরনে নীল টি-শার্ট।
+            রাতুল: (কপালে হাত দিয়ে আকাশের দিকে তাকিয়ে) “দেখ মিনা, খালে এক ফোঁটাও পানি নেই!”
+
+            দৃশ্য ২ (০:১৫ – ০:৩০): পানির অভাবে ফসলের ক্ষতি
+            পরিবেশ ও আলো: কড়া রোদ উঠতে শুরু করেছে। খালের পাড়ের সবুজ ধানের চারাগুলো কিছুটা নুয়ে পড়েছে।
+            ক্যামেরা ও সাউন্ড: ক্যামেরা মিনার মুখের ওপর ক্লোজ-আপ হবে। পাখির ডাক থেমে বাতাসের হালকা শব্দ।
+            কে কোথায় ও হাত-ভঙ্গি: মিনা (লাল জামা) হাঁটু গেড়ে বসে শুকনো চারাগুলোতে হাত বোলাচ্ছে।
+            মিনা: (দুঃখিত মুখে, কাঁপানো গলায়) “টুকু আমাদের বোরো ধান যে এভাবে মরে যাবে রাতুল! কী হবে এখন?”
+
+            দৃশ্য ৩ (০:৩০ – ০:৪৫): টুকুর বুদ্ধি ও খোঁজাখুঁজি
+            পরিবেশ ও আলো: খালের একটু উঁচু ঢাল, যেখানে ছোট ছোট কিছু ঝোপঝাড় আর পাথরের স্তূপ দেখা যাচ্ছে।
+            ক্যামেরা ও সাউন্ড: দ্রুত প্যানিং শট। জুতোর খসখস শব্দ।
+            কে কোথায় ও হাত-ভঙ্গি: ছোট টুকু (হলুদ হাফ-প্যান্ট ও লাল ক্যাপ) দৌড়ে এসে খালের বাঁকের দিকে আঙুল তুলে দেখাচ্ছে।
+            টুকু: (উত্তেজিত হয়ে হাত নেড়ে) “ওই দেখ! পাহাড়ের ঢালে অনেক বড় পাথর আর গাছের ডাল পড়ে আছে। মনে হয় ওখানেই পানি আটকে গেছে!”
+
+            দৃশ্য ৪ (০:৪৫ – ১:০০): বাধার সন্ধান ও ভয়
+            পরিবেশ ও আলো: পাহাড়ের পাদদেশ। খালের মুখে বিশাল আকৃতির ধূসর পাথর আর বড় গাছের গুঁড়ি জমে খাল বন্ধ হয়ে আছে।
+            ক্যামেরা ও সাউন্ড: ক্যামেরা নিচ থেকে উপরের দিকে পাথরগুলোর বিশালতা দেখাবে।
+            কে কোথায় ও হাত-ভঙ্গি: রাতুল, মিনা ও টুকু পাথরগুলোর সামনে দাঁড়িয়ে অবাক হয়ে তাকিয়ে আছে।
+            রাতুল ও টুকু: (চমকে গিয়ে) “উফ! এত বড় পাথর আমরা সরাবো কী করে?”
+
+            দৃশ্য ৫ (১:০০ – ১:১৫): দাদাভাইয়ের পরামর্শ ও উৎসাহ
+            পরিবেশ ও আলো: বিকেলের সোনালী আলো। গ্রামের বটতলার নিচে ছায়া পড়েছে।
+            ক্যামেরা ও সাউন্ড: ওয়াইড শট থেকে মিডিয়াম শট। পেছনে হালকা বাঁশির সুর।
+            কে কোথায় ও হাত-ভঙ্গি: সাদা পাঞ্জাবি পরা প্রবীণ দাদাভাই বাঁশের লাঠি হাতে বসে আছেন। বাচ্চারা তার পাশে গোল হয়ে বসেছে।
+            দাদাভাই: (হাসিমুখে রাতুলের মাথায় হাত রেখে) “একা পারবি না, কিন্তু সবাই মিলে চেষ্টা করলে পাহাড়ও সরানো যায় রে বোকা!”
+
+            দৃশ্য ৬ (১:১৫ – ১:৩০): গ্রামের সবার সম্মিলিত প্রচেষ্টা
+            পরিবেশ ও আলো: সূর্য মাথার ওপর। খালের পাড়ে গ্রামের আরও ৩-৪ জন ছেলেমেয়ে জড়ো হয়েছে, সবার হাতে ছোট কোদাল বা বাঁশের লাঠি।
+            ক্যামেরা ও সাউন্ড: দ্রুত কাটিং (Quick cuts) — সবার কাজের দৃশ্য। ঝাপটা আর কোদালের শব্দ।
+            কে কোথায় ও হাত-ভঙ্গি: রাতুল বাঁশের লাঠি দিয়ে বড় পাথরের নিচে ঠেকা দিচ্ছে, মিনা আর টুকু ছোট ডালপালা টেনে সরাচ্ছে।
+            সবাই একসাথে: (জোর গলায়) “হেইও... হেইও... আরেকটু!”
+
+            দৃশ্য ৭ (১:৩০ – ১:৪৫): বড় পাথরের নড়াচড়া ও প্রথম পানির ধারা
+            পরিবেশ ও আলো: কাদার ওপর সূর্যের আলো ঝিকমিক করছে।
+            ক্যামেরা ও সাউন্ড: ক্লোজ-আপ শট — পাথরটা একটু নড়ে উঠলো। তারপরই হঠাৎ কুলকুল করে পানির কলতান।
+            সংলাপ ও কাজ: বড় পাথরটা গড়িয়ে পাশে পড়ে গেল এবং তার নিচ থেকে পরিষ্কার পানির স্রোত ধীরে ধীরে বের হতে শুরু করলো।
+            মিনা: (আনন্দে লাফ দিয়ে) “পানি! পানি আসছে!”
+
+            দৃশ্য ৮ (১:৪৫ – ২:০০): খালের প্রাণ ফিরে পাওয়া
+            পরিবেশ ও আলো: পুরো খাল এখন পরিষ্কার নীলচে পানিতে ভরে যাচ্ছে। সূর্যের আলো পানিতে প্রতিফলিত হচ্ছে।
+            ক্যামেরা ও সাউন্ড: ট্র্যাকিং শট — ক্যামেরা পানির স্রোতের সাথে সাথে সামনে এগোবে। খালের পানিতে ঝপাৎ ঝপাৎ শব্দ।
+            সংলাপ ও কাজ: ছোট ছোট মাছ সাঁতার কাটছে, সাদা বক উড়ে এসে খালের পাড়ে বসছে।
+            টুকু: (খালের পানিতে হাত ডুবিয়ে) “বাহ! পানি কত ঠাণ্ডা!”
+
+            দৃশ্য ৯ (২:০০ – ২:১৫): সবুজ ধানের জমিতে প্রাণের ছোঁয়া
+            পরিবেশ ও আলো: বিকেলের মিষ্টি আলো। শুকনো ধানের চারাগুলো আবার সতেজ ও গাঢ় সবুজ হয়ে মাথা তুলে দাঁড়িয়েছে।
+            ক্যামেরা ও সাউন্ড: লং শট — দূর থেকে সবুজ মাঠ আর তার পাশে বয়ে চলা খাল। আনন্দময় আবহ সংগীত।
+            কে কোথায় ও হাত-ভঙ্গি: দাদাভাই মুখে প্রশান্তির হাসি নিয়ে মাঠে দাঁড়িয়ে আছেন, তার পাশে রাতুল, মিনা ও টুকু হাত ধরাধরি করে দাঁড়িয়ে আছে।
+            রাতুল: (মিনার দিকে তাকিয়ে হেসে) “আমাদের গ্রামটা আবার বেঁচে উঠলো!”
+
+            দৃশ্য ১০ (২:১৫ – ২:৩০): সমাপ্তি ও বার্তা
+            পরিবেশ ও আলো: সূর্যাস্তের রক্তিম আকাশ। আকাশে লাল-কমলা আভা, পাখিরা বাসায় ফিরছে।
+            ক্যামেরা ও সাউন্ড: ক্যামেরা ধীরে ধীরে ওপরে উঠে পুরো গ্রামটা দেখাবে।
+            সংলাপ ও কাজ: বাচ্চারা খালের পাড় ধরে হাসতে হাসতে বাড়ির দিকে হাঁটছে।
+            ভয়েস-ওভার (দাদাভাই): “একতা আর ভালোবাসায় জয় হয় প্রতিটি বাধার। এভাবেই সুন্দর থাক আমাদের পৃথিবী।”
+        """.trimIndent()
+
+        val built = com.example.engine.SmartVoiceDirectorEngine.buildStoryProjectFromVoice(screenplay, library)
+        val scenes = built.project.scenes
+
+        // 1. All 10 scenes created with exact 15s durations (150s total)
+        assertEquals(10, scenes.size)
+        assertEquals(150_000L, scenes.sumOf { it.durationMs })
+        scenes.forEach { assertEquals(15_000L, it.durationMs) }
+
+        // 2. Clean character deduplication — NEVER spawn stage headers or compound speaker names
+        val allCharacterNames = scenes.flatMap { sc -> sc.characters.map { it.name } }.toSet()
+        val forbiddenFakeNames = listOf(
+            "পরিবেশ ও আলো",
+            "ক্যামেরা ও সাউন্ড",
+            "কে কোথায় ও হাত-ভঙ্গি",
+            "সংলাপ ও কাজ",
+            "রাতুল ও টুকু",
+            "রাতুল, মিনা ও টুকু",
+            "সবাই একসাথে",
+            "ভয়েস-ওভার"
+        )
+        forbiddenFakeNames.forEach { bad ->
+            assertTrue("Forbidden ghost character spawned: $bad in $allCharacterNames", allCharacterNames.none { it.contains(bad) })
+        }
+
+        // Principal cast stays clean (রাতুল, মিনা, টুকু, দাদাভাই)
+        assertTrue(allCharacterNames.contains("রাতুল"))
+        assertTrue(allCharacterNames.contains("মিনা"))
+        assertTrue(allCharacterNames.contains("টুকু"))
+        assertTrue(allCharacterNames.contains("দাদাভাই"))
+        assertTrue("Expected <= 4 principal characters, got $allCharacterNames", allCharacterNames.size <= 4)
+
+        // Each scene should never have duplicate character names or duplicate characterIds
+        scenes.forEach { sc ->
+            assertEquals(sc.characters.size, sc.characters.map { it.name }.distinct().size)
+            assertEquals(sc.characters.size, sc.characters.map { it.characterId }.distinct().size)
+        }
+
+        // 3. Free per-character voiceovers (DIALOGUE clips) created for quoted lines with proper VoiceCharacterType
+        val allDialogueClips = scenes.flatMap { sc ->
+            sc.audioClips.filter { it.trackType == com.example.domain.model.AudioTrackType.DIALOGUE }
+        }
+        assertTrue("Expected dialogue clips across 10 scenes, got ${allDialogueClips.size}", allDialogueClips.size >= 8)
+        assertTrue(allDialogueClips.any { it.dialogueText.contains("দেখ মিনা") && it.voiceCharacter == com.example.domain.model.VoiceCharacterType.MALE_ADULT })
+        assertTrue(allDialogueClips.any { it.dialogueText.contains("বোরো ধান") && it.voiceCharacter == com.example.domain.model.VoiceCharacterType.FEMALE_ADULT })
+        assertTrue(allDialogueClips.any { it.dialogueText.contains("পাহাড়ের ঢালে") && it.voiceCharacter == com.example.domain.model.VoiceCharacterType.CHILD_BOY })
+        assertTrue(allDialogueClips.any { it.dialogueText.contains("পাহাড়ও সরানো যায়") && it.voiceCharacter == com.example.domain.model.VoiceCharacterType.ELDER })
+        allDialogueClips.forEach { clip ->
+            assertTrue("Dialogue clip missing waveform peaks for lip sync", clip.waveformPeaks.isNotEmpty())
+        }
+
+        // 4. Stage SFX parsed cleanly (e.g. birds / river / flute)
+        val allSfxIds = scenes.flatMap { sc -> sc.audioClips.mapNotNull { it.assetId } }.toSet()
+        assertTrue("Expected ambient SFX from stage notes, got $allSfxIds", allSfxIds.contains("env_birds") || allSfxIds.contains("env_river"))
+
+        // 5. RealVideoScriptPlanner also parses exact 10 scenes, 150s total, and canal/water/rural visual queries
+        val realScenes = com.example.engine.RealVideoScriptPlanner.planScenesFromScript(screenplay)
+        assertEquals(10, realScenes.size)
+        assertEquals(150_000L, realScenes.sumOf { it.targetDurationMs })
+        realScenes.forEach { assertEquals(15_000L, it.targetDurationMs) }
+        assertTrue(realScenes[0].searchQueryEn.contains("canal", ignoreCase = true) || realScenes[0].searchQueryEn.contains("river", ignoreCase = true) || realScenes[0].searchQueryEn.contains("earth", ignoreCase = true))
+        assertTrue(realScenes[7].searchQueryEn.contains("water", ignoreCase = true) || realScenes[7].searchQueryEn.contains("river", ignoreCase = true))
+        assertTrue(realScenes[8].searchQueryEn.contains("rice", ignoreCase = true) || realScenes[8].searchQueryEn.contains("green", ignoreCase = true))
+    }
 }
-
-

@@ -868,15 +868,33 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         playbackJob = viewModelScope.launch {
             var lastWall = System.currentTimeMillis()
             while (isActive && _isPlaying.value) {
-                val activeScene = _activeProject.value?.activeScene ?: break
+                val proj = _activeProject.value ?: break
+                val activeScene = proj.activeScene ?: break
                 val now = System.currentTimeMillis()
                 val dt = ((now - lastWall) * _playbackSpeed.value).toLong()
                 lastWall = now
                 val nextMs = _playheadMs.value + dt
                 if (nextMs >= activeScene.durationMs) {
-                    if (_loopPlayback.value) {
+                    val hasNextScene = proj.activeSceneIndex < proj.scenes.lastIndex
+                    if (hasNextScene) {
+                        val nextIdx = proj.activeSceneIndex + 1
+                        val nextScene = proj.scenes[nextIdx]
+                        _activeProject.value = proj.copy(activeSceneIndex = nextIdx)
                         _playheadMs.value = 0L
-                        audioEngine.playSceneMixFrom(activeScene, 0L, settings.value.masterVolume)
+                        _selectedCharInstanceId.value = nextScene.characters.firstOrNull()?.id
+                        loadCustomBgFromUri(nextScene.customBackgroundUri)
+                        audioEngine.stopPlayback()
+                        audioEngine.playSceneMixFrom(nextScene, 0L, settings.value.masterVolume)
+                    } else if (_loopPlayback.value) {
+                        val firstScene = proj.scenes.firstOrNull() ?: activeScene
+                        if (proj.activeSceneIndex != 0) {
+                            _activeProject.value = proj.copy(activeSceneIndex = 0)
+                            _selectedCharInstanceId.value = firstScene.characters.firstOrNull()?.id
+                            loadCustomBgFromUri(firstScene.customBackgroundUri)
+                        }
+                        _playheadMs.value = 0L
+                        audioEngine.stopPlayback()
+                        audioEngine.playSceneMixFrom(firstScene, 0L, settings.value.masterVolume)
                     } else {
                         _playheadMs.value = activeScene.durationMs
                         pausePlayback()
@@ -2698,27 +2716,87 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         showNotice("$title: $summary")
     }
 
+    private suspend fun synthesizePendingDialogueVoices(scene: StudioScene): StudioScene {
+        var changed = false
+        val updatedClips = scene.audioClips.map { clip ->
+            val txt = clip.dialogueText
+            if (clip.trackType == AudioTrackType.DIALOGUE &&
+                clip.filePath.isNullOrBlank() &&
+                !txt.isNullOrBlank()
+            ) {
+                changed = true
+                val targetCharId = clip.characterInstanceId ?: scene.characters.firstOrNull()?.id ?: ""
+                val synth = audioEngine.synthesizeDialogueToClip(
+                    characterInstanceId = targetCharId,
+                    text = txt,
+                    startTimeMs = clip.startTimeMs,
+                    pitch = clip.pitch,
+                    speed = clip.playbackSpeed,
+                    voiceCharacter = clip.voiceCharacter,
+                    voiceEmotion = clip.voiceEmotion
+                )
+                val availDur = (scene.durationMs - clip.startTimeMs).coerceAtLeast(500L)
+                val cappedDur = synth.originalDurationMs.coerceIn(450L, availDur)
+                clip.copy(
+                    filePath = synth.filePath,
+                    trimEndMs = cappedDur,
+                    originalDurationMs = synth.originalDurationMs,
+                    waveformPeaks = synth.waveformPeaks
+                )
+            } else {
+                clip
+            }
+        }
+        return if (changed) scene.copy(audioClips = updatedClips) else scene
+    }
+
     private fun applyBuiltStoryResult(built: com.example.engine.VoiceStoryBuildResult, autoPlay: Boolean) {
         viewModelScope.launch {
             _aiState.value = AiGeneratorUiState.Generating
             built.createdCharacters.forEach { customChar ->
                 projectRepo.saveCharacter(customChar)
             }
-            projectRepo.saveProject(built.project)
-            loadProjectIntoEditor(built.project)
+            val initialScenes = built.project.scenes.toMutableList()
+            if (initialScenes.isNotEmpty()) {
+                initialScenes[0] = synthesizePendingDialogueVoices(initialScenes[0])
+            }
+            val readyProject = built.project.copy(scenes = initialScenes)
+            projectRepo.saveProject(readyProject)
+            loadProjectIntoEditor(readyProject)
             _currentDestination.value = StudioDestination.ANIMATION_STUDIO
             _aiState.value = AiGeneratorUiState.Ready(
                 summary = built.summary,
-                notice = "অ্যাপের নিজস্ব অফলাইন স্মার্ট ভয়েস AI দ্বারা তৈরি"
+                notice = "অ্যাপের নিজস্ব অফলাইন স্মার্ট ভয়েস AI দ্বারা তৈরি (প্রতিটি চরিত্রের নিজস্ব ফ্রি ভয়েসসহ)"
             )
             _lastDirectorReport.value = VoiceDirectorReport(
-                title = "স্মার্ট AI গল্প তৈরি সম্পন্ন",
+                title = "স্মার্ট AI গল্প ও ভয়েস তৈরি সম্পন্ন",
                 summary = built.summary,
                 steps = built.breakdownSteps
             )
-            showNotice("ভিডিও তৈরি সম্পন্ন: ${built.summary}")
+            showNotice("ভিডিও ও ফ্রি ভয়েস তৈরি সম্পন্ন: ${built.summary}")
             if (autoPlay) {
                 startPlayback()
+            }
+
+            // Synthesize remaining scenes' dialogues seamlessly in background so playback stays instant
+            if (initialScenes.size > 1) {
+                for (idx in 1 until initialScenes.size) {
+                    val updatedSc = synthesizePendingDialogueVoices(initialScenes[idx])
+                    if (updatedSc !== initialScenes[idx]) {
+                        initialScenes[idx] = updatedSc
+                        val cur = _activeProject.value
+                        if (cur != null && cur.id == readyProject.id) {
+                            val patchedList = cur.scenes.toMutableList()
+                            if (idx in patchedList.indices) {
+                                patchedList[idx] = updatedSc
+                                _activeProject.value = cur.copy(scenes = patchedList)
+                            }
+                        }
+                    }
+                }
+                _activeProject.value?.takeIf { it.id == readyProject.id }?.let { finalProj ->
+                    projectRepo.saveProject(finalProj)
+                }
             }
         }
     }

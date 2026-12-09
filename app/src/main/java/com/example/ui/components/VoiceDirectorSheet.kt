@@ -370,8 +370,8 @@ fun VoiceDirectorContent(
                 onValueChange = onDraftTextChange,
                 label = { Text("বলা বা লেখা নির্দেশ / ফুল মুভি স্ক্রিপ্ট") },
                 placeholder = { Text("উদাহরণ: চরিত্র:\nকরিম - পাঞ্জাবি...\nদৃশ্য ১: মহাকাশ...\nকরিম: ...") },
-                minLines = 3,
-                maxLines = 9,
+                minLines = 4,
+                maxLines = 16,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("voice_director_input")

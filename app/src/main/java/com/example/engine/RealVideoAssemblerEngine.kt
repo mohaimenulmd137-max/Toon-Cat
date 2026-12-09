@@ -1,6 +1,9 @@
 package com.example.engine
 
 import android.content.Context
+import android.graphics.BitmapFactory
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Handler
@@ -8,9 +11,11 @@ import android.os.Looper
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
@@ -86,11 +91,13 @@ object RealVideoAssemblerEngine {
                 if (orderedCandidates.isEmpty()) return@forEachIndexed
 
                 val localCacheList = mutableListOf<Pair<StockMediaClip, File>>()
-                for (cand in orderedCandidates.take(4)) {
+                for (cand in orderedCandidates.take(5)) {
                     val file = StockVideoRepository.downloadClipToCache(cand, cacheDir)
-                    if (file != null && file.length() > 8_192L) {
+                    if (file != null && isPlayableMediaFile(file, cand.isImage)) {
                         localCacheList += cand to file
                         if (localCacheList.size >= 3 && !cand.isImage) break
+                    } else if (file != null) {
+                        runCatching { file.delete() }
                     }
                 }
                 if (localCacheList.isEmpty()) return@forEachIndexed
@@ -135,17 +142,37 @@ object RealVideoAssemblerEngine {
             }
         } else null
 
-        // 3. Build Jetpack Media3 Composition & run Transformer on Main Looper
-        onProgress(0.48f, "${slots.size}টি রিয়েল ক্লিপ একসাথে অটো-এডিট ও জোড়া লাগানো হচ্ছে (${outW}×${outH})...")
-        runMedia3CompositionExport(
-            context = context,
-            slots = slots,
-            bgmWavFile = bgmWavFile,
-            outW = outW,
-            outH = outH,
-            outputFile = outFile,
-            onProgress = onProgress
-        )
+        // 3. Build Jetpack Media3 Composition & run Transformer with H.264/AAC + automatic 480p fallback
+        var finalW = outW
+        var finalH = outH
+        onProgress(0.48f, "${slots.size}টি রিয়েল ক্লিপ একসাথে H.264 অটো-এডিট ও জোড়া লাগানো হচ্ছে (${finalW}×${finalH})...")
+        try {
+            runMedia3CompositionExport(
+                context = context,
+                slots = slots,
+                bgmWavFile = bgmWavFile,
+                outW = finalW,
+                outH = finalH,
+                outputFile = outFile,
+                onProgress = onProgress
+            )
+        } catch (primaryErr: Exception) {
+            if (primaryErr is CancellationException) throw primaryErr
+            val (fbW, fbH) = RealVideoQuality.SD_480P.dimensionsFor(aspectRatio)
+            Log.w(TAG, "Primary Media3 export (${finalW}x${finalH}) failed, retrying SD fallback (${fbW}x${fbH}): ${primaryErr.message}")
+            onProgress(0.55f, "ডিভাইস কোডেক সামঞ্জস্যের জন্য ${fbW}×${fbH} H.264 মোডে পুনরায় চেষ্টা হচ্ছে...")
+            finalW = fbW
+            finalH = fbH
+            runMedia3CompositionExport(
+                context = context,
+                slots = slots,
+                bgmWavFile = bgmWavFile,
+                outW = fbW,
+                outH = fbH,
+                outputFile = outFile,
+                onProgress = onProgress
+            )
+        }
 
         onProgress(0.98f, "ডিভাইস গ্যালারিতে সেভ করা হচ্ছে...")
         val galleryUri = withContext(Dispatchers.IO) {
@@ -156,8 +183,8 @@ object RealVideoAssemblerEngine {
         return ExportResult(
             localFile = outFile,
             galleryUri = galleryUri,
-            width = outW,
-            height = outH,
+            width = finalW,
+            height = finalH,
             fps = 24,
             durationMs = totalAssembledMs.coerceAtLeast(3_000L),
             fileSizeBytes = outFile.length()
@@ -220,7 +247,9 @@ object RealVideoAssemblerEngine {
                 add(bgmSeq)
             }
         }
-        val composition = Composition.Builder(sequences).build()
+        val composition = Composition.Builder(sequences)
+            .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+            .build()
 
         suspendCancellableCoroutine<Unit> { cont ->
             val handler = Handler(Looper.getMainLooper())
@@ -266,7 +295,14 @@ object RealVideoAssemblerEngine {
                 }
             }
 
+            val encoderFactory = DefaultEncoderFactory.Builder(context)
+                .setEnableFallback(true)
+                .build()
+
             val transformer = Transformer.Builder(context)
+                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .setEncoderFactory(encoderFactory)
                 .addListener(listener)
                 .build()
             transformerRef = transformer
@@ -291,6 +327,37 @@ object RealVideoAssemblerEngine {
                 handler.removeCallbacks(pollRunnable)
                 if (cont.isActive) cont.resumeWithException(e)
             }
+        }
+    }
+
+    private fun isPlayableMediaFile(file: File, isImage: Boolean): Boolean {
+        if (!file.exists() || file.length() < 8_192L) return false
+        if (isImage) {
+            return try {
+                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.absolutePath, opts)
+                opts.outWidth > 16 && opts.outHeight > 16
+            } catch (_: Exception) {
+                false
+            }
+        }
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(file.absolutePath)
+            var hasVideo = false
+            for (i in 0 until extractor.trackCount) {
+                val fmt = extractor.getTrackFormat(i)
+                val mime = fmt.getString(MediaFormat.KEY_MIME) ?: continue
+                if (mime.startsWith("video/")) {
+                    hasVideo = true
+                    break
+                }
+            }
+            hasVideo
+        } catch (_: Exception) {
+            false
+        } finally {
+            runCatching { extractor.release() }
         }
     }
 

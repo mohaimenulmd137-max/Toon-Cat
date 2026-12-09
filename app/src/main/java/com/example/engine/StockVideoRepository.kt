@@ -388,6 +388,10 @@ object StockVideoRepository {
                 .build()
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@withContext null
+                val contentType = resp.header("Content-Type").orEmpty().lowercase()
+                if (contentType.contains("text/html") || contentType.contains("application/json")) {
+                    return@withContext null
+                }
                 val body = resp.body ?: return@withContext null
                 val temp = File(cacheDir, "${safeId}.tmp")
                 body.byteStream().use { input ->
